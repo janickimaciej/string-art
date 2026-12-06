@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>String Art Transformer — Architecture</title>
+<style>
+:root{
+  --bg:#fbfaf7; --panel:#ffffff; --ink:#1d2330; --muted:#6b7385; --line:#cfd3dc;
+  --accent:#d9480f; --blue:#1c5fd1; --blueL:#e4edfc; --green:#2b8a3e; --greenL:#e3f4e7;
+  --amber:#b7791f; --amberL:#fdf1d8; --violet:#6741d9; --violetL:#ece6fb; --redL:#fde7e0; --grayL:#eef0f4;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#14171d; --panel:#1b1f27; --ink:#e6e9ef; --muted:#9aa3b5; --line:#3a4150;
+  --accent:#ff8a4c; --blue:#6ea2ff; --blueL:#1d2d4d; --green:#6fd08a; --greenL:#183323;
+  --amber:#f0b857; --amberL:#3a2f16; --violet:#a58bff; --violetL:#2a2347; --redL:#43251b; --grayL:#242935;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{padding:56px 24px 28px;max-width:1080px;margin:0 auto}
+header h1{font-size:2.3rem;margin:0 0 8px;letter-spacing:-.02em}
+header p{color:var(--muted);max-width:760px;margin:0}
+nav{max-width:1080px;margin:0 auto 12px;padding:0 24px;display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-size:.85rem;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--panel)}
+nav a:hover{border-color:var(--accent);color:var(--accent)}
+main{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+section{margin-top:56px}
+h2{font-size:1.6rem;letter-spacing:-.01em;margin:0 0 4px}
+h2 .n{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:8px}
+h3{font-size:1.1rem;margin:28px 0 6px}
+.lead{color:var(--muted);margin:0 0 18px;max-width:820px}
+p{max-width:820px}
+figure{margin:20px 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:.85rem;color:var(--muted);margin-top:8px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h4{margin:0 0 4px;font-size:.98rem}
+.card p{margin:0;font-size:.92rem;color:var(--muted)}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;margin-right:6px;vertical-align:middle}
+.t-blue{background:var(--blueL);color:var(--blue)} .t-green{background:var(--greenL);color:var(--green)}
+.t-amber{background:var(--amberL);color:var(--amber)} .t-violet{background:var(--violetL);color:var(--violet)}
+.t-red{background:var(--redL);color:var(--accent)}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:12px 0;max-width:860px}
+ol.steps li{counter-increment:s;position:relative;padding:6px 0 6px 40px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:.8rem;font-weight:700;display:grid;place-items:center}
+.note{border-left:4px solid var(--amber);background:var(--amberL);padding:10px 14px;border-radius:0 8px 8px 0;margin:18px 0;max-width:860px;font-size:.93rem}
+.note.ok{border-color:var(--green);background:var(--greenL)}
+table{border-collapse:collapse;width:100%;max-width:900px;font-size:.92rem;background:var(--panel)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--grayL)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:var(--grayL);padding:1px 5px;border-radius:4px}
+/* svg styles */
+svg text{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:var(--ink);font-size:13px}
+svg .sm{font-size:11px;fill:var(--muted)}
+svg .md{font-size:12px}
+svg .b{font-weight:600}
+svg .ttl{font-size:14px;font-weight:700}
+svg .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+svg .c{text-anchor:middle}
+svg .bx{fill:var(--grayL);stroke:var(--line);stroke-width:1.2}
+svg .bl{fill:var(--blueL);stroke:var(--blue);stroke-width:1.2}
+svg .gr{fill:var(--greenL);stroke:var(--green);stroke-width:1.2}
+svg .am{fill:var(--amberL);stroke:var(--amber);stroke-width:1.2}
+svg .vi{fill:var(--violetL);stroke:var(--violet);stroke-width:1.2}
+svg .rd{fill:var(--redL);stroke:var(--accent);stroke-width:1.2}
+svg .ar{stroke:var(--muted);stroke-width:1.5;fill:none}
+svg .arA{stroke:var(--accent);stroke-width:1.8;fill:none}
+svg .dash{stroke-dasharray:5 4}
+svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.82rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1.2px solid}
+</style>
+</head>
+<body>
+<header>
+  <h1>String Art Transformer</h1>
+  <p>Architecture of a supervised image-to-sequence model that looks at a grayscale picture and “writes” the list of strings, stretched between pins on a circular frame, that reproduces it. This document describes how the pieces fit together and how data moves through them — at the level of components and data flow, not code.</p>
+</header>
+<nav>
+  <a href="#idea">1 · The idea</a><a href="#map">2 · System map</a><a href="#repr">3 · Representation</a>
+  <a href="#shared">4 · Shared kernel</a><a href="#gen">5 · Data generation</a><a href="#load">6 · Loading &amp; batching</a>
+  <a href="#model">7 · The model</a><a href="#train">8 · Training</a><a href="#infer">9 · Inference</a>
+  <a href="#eval">10 · Evaluation</a><a href="#deps">11 · Dependencies</a><a href="#status">12 · Status &amp; notes</a>
+</nav>
+<main>
+
+<!-- ============ 1 ============ -->
+<section id="idea">
+<h2><span class="n">1</span>The idea in one page</h2>
+<p class="lead">A string-art picture is a set of straight strings, each connecting two points on a circular frame. Instead of optimising strings one at a time against a target image, this project treats the problem as <b>translation</b>: image in, token sequence out.</p>
+<div class="grid">
+  <div class="card"><h4><span class="tag t-blue">Input</span>A grayscale image</h4><p>512 × 512, intensity 0 = white and 1 = fully dark. Anything darker is a place where strings overlap.</p></div>
+  <div class="card"><h4><span class="tag t-green">Output</span>A sorted list of strings</h4><p>Each string is two endpoint tokens. A pin has two attachment sides, so there are 512 endpoint tokens. The sequence ends with an EOS token, which also fixes the string count.</p></div>
+  <div class="card"><h4><span class="tag t-violet">Model</span>CNN + Transformer encoder, GPT-2 decoder</h4><p>The image becomes 256 feature tokens. An autoregressive decoder reads them through cross-attention and emits endpoints one at a time.</p></div>
+  <div class="card"><h4><span class="tag t-amber">Training data</span>Fully synthetic, generated offline</h4><p>Random string sets are drawn, rendered to images, and written to disk. Training only ever reads those saved pairs. The labels are exact because the image was rendered from them.</p></div>
+</div>
+<p>Two design rules shape everything else:</p>
+<ol class="steps">
+  <li><b>Offline data, online learning.</b> Dataset generation and training are separate stages that communicate only through files and a metadata record. Training never samples strings or rasterizes.</li>
+  <li><b>One shared definition of the world.</b> Pin geometry, token mapping, image size and rendering settings live in one configuration object. Data generation, the model, inference and evaluation all consume the same one, and mismatches are caught by explicit validation.</li>
+</ol>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="map">
+<h2><span class="n">2</span>System map</h2>
+<p class="lead">Four entry-point pipelines sit on top of one small shared kernel. Each pipeline is a script; the kernel is what keeps them consistent.</p>
+<figure>
+<svg viewBox="0 0 1040 640" role="img" aria-label="System map of the four pipelines and shared kernel">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker>
+  </defs>
+
+  <!-- shared kernel band -->
+  <rect x="10" y="10" width="1020" height="118" rx="12" class="bx" style="fill:var(--panel)"/>
+  <text x="26" y="34" class="ttl">Shared kernel — one definition used by every pipeline</text>
+  <rect x="26" y="48" width="226" height="66" rx="8" class="am"/>
+  <text x="139" y="72" class="c b">Configuration</text><text x="139" y="90" class="c sm">model · data · training · inference</text><text x="139" y="104" class="c sm">(pins, image size, token ids …)</text>
+  <rect x="268" y="48" width="226" height="66" rx="8" class="am"/>
+  <text x="381" y="72" class="c b">Geometry</text><text x="381" y="90" class="c sm">pin centers → 2 attachment points</text><text x="381" y="104" class="c sm">endpoint token → (x, y)</text>
+  <rect x="510" y="48" width="226" height="66" rx="8" class="am"/>
+  <text x="623" y="72" class="c b">String tokenizer</text><text x="623" y="90" class="c sm">strings ⇄ tokens, BOS / EOS</text><text x="623" y="104" class="c sm">canonical order + validation</text>
+  <rect x="752" y="48" width="262" height="66" rx="8" class="am"/>
+  <text x="883" y="72" class="c b">Wu rasterizer</text><text x="883" y="90" class="c sm">anti-aliased lines at ×8 resolution</text><text x="883" y="104" class="c sm">accumulate · clamp · downsample</text>
+
+  <!-- lane 1 : generate -->
+  <text x="14" y="160" class="b">A · Generate data</text><text x="14" y="176" class="sm">scripts/generate_data</text>
+  <rect x="190" y="146" width="132" height="44" rx="8" class="bx"/><text x="256" y="172" class="c">String generator</text>
+  <rect x="352" y="146" width="132" height="44" rx="8" class="bx"/><text x="418" y="172" class="c">Tokenize</text>
+  <rect x="514" y="146" width="132" height="44" rx="8" class="bx"/><text x="580" y="172" class="c">Rasterize</text>
+  <rect x="676" y="146" width="132" height="44" rx="8" class="bx"/><text x="742" y="172" class="c">Shard writer</text>
+  <path d="M838 140 h110 a14 14 0 0 1 14 14 v28 a14 14 0 0 1 -14 14 h-110 a14 14 0 0 1 -14 -14 v-28 a14 14 0 0 1 14 -14z" class="gr"/>
+  <text x="893" y="166" class="c b">Dataset on disk</text><text x="893" y="182" class="c sm">shards + metadata</text>
+  <path class="ar" marker-end="url(#a1)" d="M322 168h28"/><path class="ar" marker-end="url(#a1)" d="M484 168h28"/><path class="ar" marker-end="url(#a1)" d="M646 168h28"/><path class="ar" marker-end="url(#a1)" d="M808 168h14"/>
+
+  <!-- lane 2 : train -->
+  <text x="14" y="260" class="b">B · Train</text><text x="14" y="276" class="sm">scripts/train</text>
+  <path d="M190 242 h104 a14 14 0 0 1 14 14 v28 a14 14 0 0 1 -14 14 h-104 a14 14 0 0 1 -14 -14 v-28 a14 14 0 0 1 14 -14z" class="gr" transform="translate(0,0)"/>
+  <text x="243" y="266" class="c b">Dataset on disk</text><text x="243" y="282" class="c sm">+ metadata check</text>
+  <rect x="338" y="246" width="116" height="44" rx="8" class="bx"/><text x="396" y="272" class="c">Dataset loader</text>
+  <rect x="484" y="246" width="100" height="44" rx="8" class="bx"/><text x="534" y="272" class="c">Collator</text>
+  <rect x="614" y="246" width="150" height="44" rx="8" class="vi"/><text x="689" y="266" class="c b">Encoder–decoder</text><text x="689" y="282" class="c sm">teacher forcing</text>
+  <rect x="794" y="246" width="100" height="44" rx="8" class="bx"/><text x="844" y="266" class="c">Cross-entropy</text><text x="844" y="282" class="c sm">+ AdamW</text>
+  <path d="M924 240 h86 a14 14 0 0 1 14 14 v28 a14 14 0 0 1 -14 14 h-86 a14 14 0 0 1 -14 -14 v-28 a14 14 0 0 1 14 -14z" class="gr"/>
+  <text x="967" y="264" class="c b">Checkpoints</text><text x="967" y="280" class="c sm">best / last</text>
+  <path class="ar" marker-end="url(#a1)" d="M308 268h28"/><path class="ar" marker-end="url(#a1)" d="M454 268h28"/><path class="ar" marker-end="url(#a1)" d="M584 268h28"/><path class="ar" marker-end="url(#a1)" d="M764 268h28"/><path class="ar" marker-end="url(#a1)" d="M894 268h14"/>
+
+  <!-- lane 3 : infer -->
+  <text x="14" y="360" class="b">C · Infer</text><text x="14" y="376" class="sm">scripts/infer</text>
+  <rect x="190" y="342" width="116" height="44" rx="8" class="gr"/><text x="248" y="368" class="c">Input picture</text>
+  <rect x="336" y="342" width="116" height="44" rx="8" class="bx"/><text x="394" y="368" class="c">Preprocess</text>
+  <rect x="482" y="342" width="164" height="44" rx="8" class="vi"/><text x="564" y="362" class="c b">Encoder–decoder</text><text x="564" y="378" class="c sm">constrained generation</text>
+  <rect x="676" y="342" width="116" height="44" rx="8" class="bx"/><text x="734" y="368" class="c">Decode strings</text>
+  <rect x="822" y="342" width="90" height="44" rx="8" class="bx"/><text x="867" y="368" class="c">Rasterize</text>
+  <rect x="940" y="342" width="84" height="44" rx="8" class="gr"/><text x="982" y="362" class="c b">Strings</text><text x="982" y="378" class="c sm">+ preview</text>
+  <path class="ar" marker-end="url(#a1)" d="M306 364h28"/><path class="ar" marker-end="url(#a1)" d="M452 364h28"/><path class="ar" marker-end="url(#a1)" d="M646 364h28"/><path class="ar" marker-end="url(#a1)" d="M792 364h28"/><path class="ar" marker-end="url(#a1)" d="M912 364h26"/>
+  <text x="564" y="408" class="c sm">loads trained weights from a checkpoint</text>
+
+  <!-- lane 4 : evaluate -->
+  <text x="14" y="460" class="b">D · Evaluate</text><text x="14" y="476" class="sm">planned — see §10</text>
+  <rect x="190" y="442" width="132" height="44" rx="8" class="bx dash"/><text x="256" y="462" class="c">Test split</text><text x="256" y="478" class="c sm">+ checkpoint</text>
+  <rect x="352" y="442" width="132" height="44" rx="8" class="bx dash"/><text x="418" y="468" class="c">Generate</text>
+  <rect x="514" y="442" width="132" height="44" rx="8" class="bx dash"/><text x="580" y="468" class="c">Decode strings</text>
+  <rect x="676" y="442" width="132" height="44" rx="8" class="bx dash"/><text x="742" y="468" class="c">Rasterize</text>
+  <rect x="838" y="442" width="172" height="44" rx="8" class="bx dash"/><text x="924" y="462" class="c">Compare with target</text><text x="924" y="478" class="c sm">token acc · image error</text>
+  <path class="ar dash" marker-end="url(#a1)" d="M322 464h28"/><path class="ar dash" marker-end="url(#a1)" d="M484 464h28"/><path class="ar dash" marker-end="url(#a1)" d="M646 464h28"/><path class="ar dash" marker-end="url(#a1)" d="M808 464h28"/>
+
+  <!-- lane separators -->
+  <path class="lane" d="M10 214H1030M10 314H1030M10 414H1030"/>
+  <!-- kernel usage hints -->
+  <path class="arA dash" marker-end="url(#a2)" d="M256 128V144"/>
+  <path class="arA dash" marker-end="url(#a2)" d="M418 128V144"/>
+  <path class="arA dash" marker-end="url(#a2)" d="M580 128V144"/>
+
+  <!-- artifacts hand-off arrow gen->train -->
+  <path class="arA" marker-end="url(#a2)" d="M893 212 V222 H243 V240" style="display:none"/>
+  <text x="520" y="560" class="c sm">Hand-offs between stages happen only through files: dataset directory → checkpoint → predictions.</text>
+  <text x="520" y="578" class="c sm">Orange dashed arrows: the stage consults the shared kernel (token ids, geometry, rendering settings).</text>
+  <text x="520" y="610" class="c sm">Dashed outlines = pipeline specified in the design but not yet implemented.</text>
+</svg>
+<figcaption>Figure 1 — Four pipelines over a shared kernel. Green cylinders are persisted artifacts; amber boxes are shared components; violet is the neural model.</figcaption>
+</figure>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="repr">
+<h2><span class="n">3</span>Problem representation</h2>
+<p class="lead">Everything the model sees or says is built from three ideas: pins on a circle, two attachment points per pin, and a flat token stream of endpoints.</p>
+
+<h3>3.1 Frame, pins and attachment sides</h3>
+<p>The frame has 256 pins evenly spaced on a circle that touches the image border (radius 256 px in a 512 px image). Pins are numbered clockwise from 0. Each physical pin has a small diameter (3 px), so a string can leave from either of two points on its circumference, offset along the tangent. The two points are called <b>side 0</b> and <b>side 1</b>. This is a deliberate simplification: real anchoring depends on the neighbouring strings, but here each pin has just two fixed points.</p>
+<figure>
+<svg viewBox="0 0 1000 360" role="img" aria-label="Pin circle, zoomed pin and token mapping">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+  <g transform="translate(10,10)">
+<circle cx="170" cy="170" r="140" fill="none" stroke="var(--line)" stroke-dasharray="3 4"/>
+<circle cx="310.0" cy="170.0" r="2.2" fill="var(--muted)"/>
+<circle cx="309.3" cy="183.7" r="2.2" fill="var(--muted)"/>
+<circle cx="307.3" cy="197.3" r="2.2" fill="var(--muted)"/>
+<circle cx="304.0" cy="210.6" r="2.2" fill="var(--muted)"/>
+<circle cx="299.3" cy="223.6" r="2.2" fill="var(--muted)"/>
+<circle cx="293.5" cy="236.0" r="2.2" fill="var(--muted)"/>
+<circle cx="286.4" cy="247.8" r="2.2" fill="var(--muted)"/>
+<circle cx="278.2" cy="258.8" r="2.2" fill="var(--muted)"/>
+<circle cx="269.0" cy="269.0" r="2.2" fill="var(--muted)"/>
+<circle cx="258.8" cy="278.2" r="2.2" fill="var(--muted)"/>
+<circle cx="247.8" cy="286.4" r="2.2" fill="var(--muted)"/>
+<circle cx="236.0" cy="293.5" r="2.2" fill="var(--muted)"/>
+<circle cx="223.6" cy="299.3" r="2.2" fill="var(--muted)"/>
+<circle cx="210.6" cy="304.0" r="2.2" fill="var(--muted)"/>
+<circle cx="197.3" cy="307.3" r="2.2" fill="var(--muted)"/>
+<circle cx="183.7" cy="309.3" r="2.2" fill="var(--muted)"/>
+<circle cx="170.0" cy="310.0" r="2.2" fill="var(--muted)"/>
+<circle cx="156.3" cy="309.3" r="2.2" fill="var(--muted)"/>
+<circle cx="142.7" cy="307.3" r="2.2" fill="var(--muted)"/>
+<circle cx="129.4" cy="304.0" r="2.2" fill="var(--muted)"/>
+<circle cx="116.4" cy="299.3" r="2.2" fill="var(--muted)"/>
+<circle cx="104.0" cy="293.5" r="2.2" fill="var(--muted)"/>
+<circle cx="92.2" cy="286.4" r="2.2" fill="var(--muted)"/>
+<circle cx="81.2" cy="278.2" r="2.2" fill="var(--muted)"/>
+<circle cx="71.0" cy="269.0" r="2.2" fill="var(--muted)"/>
+<circle cx="61.8" cy="258.8" r="2.2" fill="var(--muted)"/>
+<circle cx="53.6" cy="247.8" r="2.2" fill="var(--muted)"/>
+<circle cx="46.5" cy="236.0" r="2.2" fill="var(--muted)"/>
+<circle cx="40.7" cy="223.6" r="2.2" fill="var(--muted)"/>
+<circle cx="36.0" cy="210.6" r="2.2" fill="var(--muted)"/>
+<circle cx="32.7" cy="197.3" r="2.2" fill="var(--muted)"/>
+<circle cx="30.7" cy="183.7" r="2.2" fill="var(--muted)"/>
+<circle cx="30.0" cy="170.0" r="2.2" fill="var(--muted)"/>
+<circle cx="30.7" cy="156.3" r="2.2" fill="var(--muted)"/>
+<circle cx="32.7" cy="142.7" r="2.2" fill="var(--muted)"/>
+<circle cx="36.0" cy="129.4" r="2.2" fill="var(--muted)"/>
+<circle cx="40.7" cy="116.4" r="2.2" fill="var(--muted)"/>
+<circle cx="46.5" cy="104.0" r="2.2" fill="var(--muted)"/>
+<circle cx="53.6" cy="92.2" r="2.2" fill="var(--muted)"/>
+<circle cx="61.8" cy="81.2" r="2.2" fill="var(--muted)"/>
+<circle cx="71.0" cy="71.0" r="2.2" fill="var(--muted)"/>
+<circle cx="81.2" cy="61.8" r="2.2" fill="var(--muted)"/>
+<circle cx="92.2" cy="53.6" r="2.2" fill="var(--muted)"/>
+<circle cx="104.0" cy="46.5" r="2.2" fill="var(--muted)"/>
+<circle cx="116.4" cy="40.7" r="2.2" fill="var(--muted)"/>
+<circle cx="129.4" cy="36.0" r="2.2" fill="var(--muted)"/>
+<circle cx="142.7" cy="32.7" r="2.2" fill="var(--muted)"/>
+<circle cx="156.3" cy="30.7" r="2.2" fill="var(--muted)"/>
+<circle cx="170.0" cy="30.0" r="2.2" fill="var(--muted)"/>
+<circle cx="183.7" cy="30.7" r="2.2" fill="var(--muted)"/>
+<circle cx="197.3" cy="32.7" r="2.2" fill="var(--muted)"/>
+<circle cx="210.6" cy="36.0" r="2.2" fill="var(--muted)"/>
+<circle cx="223.6" cy="40.7" r="2.2" fill="var(--muted)"/>
+<circle cx="236.0" cy="46.5" r="2.2" fill="var(--muted)"/>
+<circle cx="247.8" cy="53.6" r="2.2" fill="var(--muted)"/>
+<circle cx="258.8" cy="61.8" r="2.2" fill="var(--muted)"/>
+<circle cx="269.0" cy="71.0" r="2.2" fill="var(--muted)"/>
+<circle cx="278.2" cy="81.2" r="2.2" fill="var(--muted)"/>
+<circle cx="286.4" cy="92.2" r="2.2" fill="var(--muted)"/>
+<circle cx="293.5" cy="104.0" r="2.2" fill="var(--muted)"/>
+<circle cx="299.3" cy="116.4" r="2.2" fill="var(--muted)"/>
+<circle cx="304.0" cy="129.4" r="2.2" fill="var(--muted)"/>
+<circle cx="307.3" cy="142.7" r="2.2" fill="var(--muted)"/>
+<circle cx="309.3" cy="156.3" r="2.2" fill="var(--muted)"/>
+<line x1="81.2" y1="61.8" x2="129.4" y2="304.0" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="197.3" y1="32.7" x2="286.4" y2="247.8" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="258.8" y1="278.2" x2="223.6" y2="299.3" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="142.7" y1="32.7" x2="278.2" y2="258.8" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="46.5" y1="236.0" x2="299.3" y2="223.6" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="236.0" y1="293.5" x2="258.8" y2="61.8" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="236.0" y1="46.5" x2="269.0" y2="269.0" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="32.7" y1="197.3" x2="236.0" y2="293.5" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="247.8" y1="53.6" x2="278.2" y2="258.8" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="183.7" y1="309.3" x2="40.7" y2="223.6" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="278.2" y1="258.8" x2="197.3" y2="32.7" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="286.4" y1="247.8" x2="40.7" y2="223.6" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="293.5" y1="236.0" x2="156.3" y2="309.3" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="46.5" y1="104.0" x2="236.0" y2="46.5" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="142.7" y1="307.3" x2="183.7" y2="309.3" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="61.8" y1="81.2" x2="81.2" y2="278.2" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="210.6" y1="304.0" x2="71.0" y2="269.0" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="156.3" y1="30.7" x2="223.6" y2="299.3" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="269.0" y1="269.0" x2="278.2" y2="258.8" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="53.6" y1="247.8" x2="309.3" y2="156.3" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="247.8" y1="53.6" x2="71.0" y2="71.0" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="293.5" y1="104.0" x2="286.4" y2="92.2" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="142.7" y1="32.7" x2="53.6" y2="92.2" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="30.7" y1="183.7" x2="81.2" y2="278.2" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="30.7" y1="183.7" x2="247.8" y2="286.4" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="53.6" y1="92.2" x2="309.3" y2="156.3" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="104.0" y1="46.5" x2="278.2" y2="81.2" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="40.7" y1="116.4" x2="258.8" y2="278.2" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="183.7" y1="309.3" x2="236.0" y2="46.5" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="104.0" y1="293.5" x2="104.0" y2="46.5" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="129.4" y1="304.0" x2="307.3" y2="142.7" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="236.0" y1="46.5" x2="293.5" y2="236.0" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="258.8" y1="278.2" x2="71.0" y2="71.0" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<line x1="104.0" y1="46.5" x2="116.4" y2="40.7" stroke="var(--ink)" stroke-opacity=".28" stroke-width=".8"/>
+<circle cx="310.0" cy="170.0" r="4" fill="var(--accent)"/>
+<text x="326.0" y="174.0" text-anchor="middle" class="sm">0</text>
+<circle cx="170.0" cy="310.0" r="4" fill="var(--accent)"/>
+<text x="170.0" y="330.0" text-anchor="middle" class="sm">64</text>
+<circle cx="30.0" cy="170.0" r="4" fill="var(--accent)"/>
+<text x="14.0" y="174.0" text-anchor="middle" class="sm">128</text>
+<circle cx="170.0" cy="30.0" r="4" fill="var(--accent)"/>
+<text x="170.0" y="18.0" text-anchor="middle" class="sm">192</text>
+<path d="M276.0 204.0 A106 106 0 0 1 204.0 276.0" fill="none" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="170" y="166" text-anchor="middle" class="sm">256 pins</text><text x="170" y="182" text-anchor="middle" class="sm">(64 drawn)</text>
+  </g>
+  <!-- zoom -->
+  <path class="ar dash" d="M335 180 L430 120"/><path class="ar dash" d="M335 180 L430 250"/>
+  <rect x="430" y="60" width="270" height="250" rx="12" class="bx" style="fill:var(--panel)"/>
+  <text x="565" y="84" class="c b">Zoom on pin <tspan style="font-style:italic">i</tspan></text>
+  <circle cx="565" cy="190" r="46" fill="var(--grayL)" stroke="var(--muted)" stroke-width="1.5"/>
+  <circle cx="565" cy="190" r="2.5" fill="var(--muted)"/>
+  <circle cx="565" cy="144" r="6" fill="var(--blue)"/><circle cx="565" cy="236" r="6" fill="var(--green)"/>
+  <text x="580" y="140" class="md" style="fill:var(--blue)">side 0 · token 2i</text>
+  <text x="580" y="256" class="md" style="fill:var(--green)">side 1 · token 2i+1</text>
+  <path class="ar" d="M565 144 V236" style="stroke:var(--accent)" marker-end="url(#ah)"/>
+  <text x="455" y="194" class="sm">tangent</text><text x="455" y="208" class="sm">direction</text>
+  <text x="565" y="292" class="c sm">the two points are one pin-diameter apart</text>
+  <!-- token mapping -->
+  <rect x="725" y="60" width="265" height="250" rx="12" class="bx" style="fill:var(--panel)"/>
+  <text x="857" y="84" class="c b">Token ⇄ attachment point</text>
+  <text x="745" y="120" class="mono">token t = 2·pin + side</text>
+  <text x="745" y="140" class="mono">pin  = t ÷ 2   (integer)</text>
+  <text x="745" y="160" class="mono">side = t mod 2</text>
+  <text x="745" y="196" class="md">Examples</text>
+  <text x="745" y="218" class="mono">0   → pin 0,   side 0</text>
+  <text x="745" y="236" class="mono">1   → pin 0,   side 1</text>
+  <text x="745" y="254" class="mono">37  → pin 18,  side 1</text>
+  <text x="745" y="272" class="mono">511 → pin 255, side 1</text>
+  <text x="745" y="298" class="sm">Different sides ⇒ different geometry.</text>
+</svg>
+<figcaption>Figure 2 — A sample of the 256 pins with random strings (left), one pin zoomed to show its two attachment sides (centre), and the token mapping (right).</figcaption>
+</figure>
+
+<h3>3.2 Vocabulary and sequence layout</h3>
+<p>The vocabulary has 514 symbols: 512 endpoint tokens plus <code>BOS</code> (512) and <code>EOS</code> (513). A configuration with N strings is the flat sequence <i>BOS, a₁, b₁, a₂, b₂, …, a<sub>N</sub>, b<sub>N</sub>, EOS</i>. Tokens 2k and 2k+1 always form one string, so the decoder only needs to know “which string am I in” and “first or second endpoint”. No natural-language tokenizer is involved.</p>
+<figure>
+<svg viewBox="0 0 1000 250" role="img" aria-label="Token sequence layout">
+  <g class="c">
+    <rect x="20" y="40" width="64" height="44" rx="6" class="am"/><text x="52" y="67" class="b">BOS</text>
+    <rect x="100" y="40" width="64" height="44" rx="6" class="bl"/><text x="132" y="67" class="mono">a₁</text>
+    <rect x="164" y="40" width="64" height="44" rx="6" class="gr"/><text x="196" y="67" class="mono">b₁</text>
+    <rect x="244" y="40" width="64" height="44" rx="6" class="bl"/><text x="276" y="67" class="mono">a₂</text>
+    <rect x="308" y="40" width="64" height="44" rx="6" class="gr"/><text x="340" y="67" class="mono">b₂</text>
+    <rect x="388" y="40" width="64" height="44" rx="6" class="bl"/><text x="420" y="67" class="mono">a₃</text>
+    <rect x="452" y="40" width="64" height="44" rx="6" class="gr"/><text x="484" y="67" class="mono">b₃</text>
+    <text x="548" y="67" class="b" style="font-size:20px">· · ·</text>
+    <rect x="590" y="40" width="64" height="44" rx="6" class="bl"/><text x="622" y="67" class="mono">a_N</text>
+    <rect x="654" y="40" width="64" height="44" rx="6" class="gr"/><text x="686" y="67" class="mono">b_N</text>
+    <rect x="734" y="40" width="64" height="44" rx="6" class="am"/><text x="766" y="67" class="b">EOS</text>
+  </g>
+  <path d="M100 98 h128" stroke="var(--blue)" stroke-width="2" fill="none"/><text x="164" y="116" class="c sm">string 1</text>
+  <path d="M244 98 h128" stroke="var(--blue)" stroke-width="2" fill="none"/><text x="308" y="116" class="c sm">string 2</text>
+  <path d="M388 98 h128" stroke="var(--blue)" stroke-width="2" fill="none"/><text x="452" y="116" class="c sm">string 3</text>
+  <path d="M590 98 h128" stroke="var(--blue)" stroke-width="2" fill="none"/><text x="654" y="116" class="c sm">string N</text>
+  <text x="20" y="30" class="sm">“start” marker</text><text x="734" y="30" class="sm">“stop” — fixes N</text>
+  <text x="840" y="62" class="md">length = 2N + 2</text>
+  <text x="840" y="80" class="sm">N up to 2000 ⇒ ≤ 4002 tokens</text>
+
+  <text x="20" y="160" class="b">Vocabulary (514)</text>
+  <rect x="20" y="172" width="700" height="26" rx="4" class="bl"/><text x="370" y="190" class="c md">0 … 511 — endpoint tokens (256 pins × 2 sides)</text>
+  <rect x="724" y="172" width="120" height="26" rx="4" class="am"/><text x="784" y="190" class="c md">512 BOS</text>
+  <rect x="848" y="172" width="120" height="26" rx="4" class="am"/><text x="908" y="190" class="c md">513 EOS</text>
+  <text x="20" y="226" class="sm">Blue = first endpoint of a string, green = second endpoint. Order within a string and between strings is canonical (next section).</text>
+</svg>
+<figcaption>Figure 3 — Sequence layout and vocabulary.</figcaption>
+</figure>
+
+<h3>3.3 Canonical form: one picture, one sequence</h3>
+<p>A set of strings has no natural order, but an autoregressive model needs exactly one target order. The project fixes one by construction, and the same rules are enforced again whenever tokens are decoded:</p>
+<div class="grid">
+  <div class="card"><h4>Endpoint order inside a string</h4><p>The smaller endpoint token comes first, so a string is stored as (a, b) with a &lt; b.</p></div>
+  <div class="card"><h4>Order between strings</h4><p>Strings are sorted lexicographically by (a, b). This makes the sequence non-decreasing in its first endpoint.</p></div>
+  <div class="card"><h4>No degenerate strings</h4><p>No self-loops, and no connection between the two sides of the same pin, because such a string never leaves the pin.</p></div>
+  <div class="card"><h4>No duplicates</h4><p>The same (a, b) cannot appear twice. Strings can still overlap geometrically by sharing pins in different combinations.</p></div>
+</div>
+<p>Because the canonical order is strict, it can be turned into a <em>constraint on decoding</em>: at every step the model is only allowed to emit tokens that keep the sequence canonical (see §9).</p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="shared">
+<h2><span class="n">4</span>The shared kernel</h2>
+<p class="lead">These four components are the “single source of truth”. Dataset generation, inference and evaluation all go through them, so what the model is trained on is exactly what it is judged on.</p>
+<div class="grid">
+  <div class="card"><h4><span class="tag t-amber">Config</span>Configuration objects</h4><p>Separate bundles for model + geometry, data generation, training and inference, each loaded from a JSON file. The model config owns the facts everyone must agree on: pin count, frame radius, pin diameter, image size, supersampling factor, token ids, maximum string count, and network size. The other configs hold only stage-specific settings.</p></div>
+  <div class="card"><h4><span class="tag t-amber">Geometry</span>Pins and attachment points</h4><p>Computed once: pin centers on the circle, a tangent at each pin, and two attachment points per pin. Maps an endpoint token to an image coordinate and a string to a pair of coordinates. Image y points downward, so increasing the angle runs clockwise on screen, which matches the clockwise pin numbering.</p></div>
+  <div class="card"><h4><span class="tag t-amber">Tokenizer</span>String tokenizer</h4><p>Encodes a list of strings into a token sequence (canonicalize → sort → add BOS and EOS) and decodes back. Decoding is strict: it rejects out-of-range tokens, unpaired endpoints, same-pin strings, duplicates and out-of-order strings.</p></div>
+  <div class="card"><h4><span class="tag t-amber">Renderer</span>Wu rasterizer</h4><p>Turns a string list into a grayscale image. Described step by step below.</p></div>
+</div>
+
+<h3>4.1 How a string configuration becomes an image</h3>
+<figure>
+<svg viewBox="0 0 1040 230" role="img" aria-label="Rasterization pipeline">
+  <defs><marker id="r1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+  <g>
+    <rect x="10" y="40" width="140" height="84" rx="8" class="bx"/><text x="80" y="64" class="c b">Strings</text><text x="80" y="84" class="c sm">(a₁,b₁) … (a_N,b_N)</text><text x="80" y="100" class="c sm">endpoint tokens</text>
+    <rect x="180" y="40" width="140" height="84" rx="8" class="am"/><text x="250" y="64" class="c b">Geometry lookup</text><text x="250" y="84" class="c sm">token → attachment</text><text x="250" y="100" class="c sm">point (x, y) in px</text>
+    <rect x="350" y="40" width="140" height="84" rx="8" class="bx"/><text x="420" y="64" class="c b">Scale ×8</text><text x="420" y="84" class="c sm">coordinates onto a</text><text x="420" y="100" class="c sm">4096 × 4096 canvas</text>
+    <rect x="520" y="40" width="170" height="84" rx="8" class="vi"/><text x="605" y="64" class="c b">Draw all lines</text><text x="605" y="84" class="c sm">clip to canvas · Wu</text><text x="605" y="100" class="c sm">anti-aliased · 1 px wide</text><text x="605" y="116" class="c sm">parallel on GPU</text>
+    <rect x="720" y="40" width="130" height="84" rx="8" class="bx"/><text x="785" y="64" class="c b">Accumulate</text><text x="785" y="84" class="c sm">coverage adds up,</text><text x="785" y="100" class="c sm">then clamp to [0, 1]</text>
+    <rect x="880" y="40" width="150" height="84" rx="8" class="gr"/><text x="955" y="64" class="c b">Downsample ÷8</text><text x="955" y="84" class="c sm">area average →</text><text x="955" y="100" class="c sm">512 × 512 float</text><text x="955" y="116" class="c sm">(stored as uint8)</text>
+  </g>
+  <path class="ar" marker-end="url(#r1)" d="M150 82h28"/><path class="ar" marker-end="url(#r1)" d="M320 82h28"/><path class="ar" marker-end="url(#r1)" d="M490 82h28"/><path class="ar" marker-end="url(#r1)" d="M690 82h28"/><path class="ar" marker-end="url(#r1)" d="M850 82h28"/>
+  <text x="520" y="168" class="c md">Strings are drawn between attachment points, not pin centers; pin diameter and string width are independent settings.</text>
+  <text x="520" y="188" class="c md">Result: 0.0 = white paper, 1.0 = maximum darkness. Thin lines at ×8 become soft gray after averaging, so a single string is faint and dense bundles go dark.</text>
+  <text x="520" y="208" class="c sm">The same renderer with the same settings produces training images and evaluation reconstructions.</text>
+</svg>
+<figcaption>Figure 4 — Rendering pipeline. High-resolution drawing followed by area downsampling gives anti-aliasing at the target resolution.</figcaption>
+</figure>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="gen">
+<h2><span class="n">5</span>Stage A — Dataset generation</h2>
+<p class="lead">A standalone, reproducible step that produces labelled examples “for free”: the label (tokens) is sampled first and the input (image) is rendered from it.</p>
+<figure>
+<svg viewBox="0 0 1040 470" role="img" aria-label="Dataset generation flow">
+  <defs><marker id="g1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+  <!-- config + seeds -->
+  <rect x="10" y="10" width="200" height="120" rx="10" class="am"/>
+  <text x="110" y="34" class="c b">Configs</text>
+  <text x="110" y="54" class="c sm">model: geometry, tokens, render</text>
+  <text x="110" y="70" class="c sm">data: split sizes, string-count</text>
+  <text x="110" y="86" class="c sm">distribution, shard size, seed</text>
+  <text x="110" y="108" class="c sm">→ one independent seed per split</text>
+
+  <rect x="240" y="10" width="790" height="450" rx="12" fill="none" stroke="var(--line)" stroke-dasharray="4 4"/>
+  <text x="256" y="32" class="b">repeat for each split: train (seed s) · validation (s + 1 000 003) · test (s + 2 000 003)</text>
+
+  <!-- per-example loop -->
+  <rect x="256" y="50" width="760" height="190" rx="10" class="bx" style="fill:var(--panel)"/>
+  <text x="272" y="72" class="b">for each example</text>
+  <rect x="272" y="86" width="140" height="70" rx="8" class="bl"/><text x="342" y="108" class="c b">1 · Sample count</text><text x="342" y="126" class="c sm">N ~ clipped normal</text><text x="342" y="140" class="c sm">(mean 1000, sd 500, 1–2000)</text>
+  <rect x="432" y="86" width="140" height="70" rx="8" class="bl"/><text x="502" y="108" class="c b">2 · Draw strings</text><text x="502" y="126" class="c sm">N distinct valid pairs,</text><text x="502" y="140" class="c sm">no replacement</text>
+  <rect x="592" y="86" width="130" height="70" rx="8" class="bl"/><text x="657" y="108" class="c b">3 · Sort</text><text x="657" y="126" class="c sm">canonical order</text><text x="657" y="140" class="c sm">(a &lt; b, then lexicographic)</text>
+  <rect x="742" y="86" width="130" height="70" rx="8" class="bl"/><text x="807" y="108" class="c b">4 · Tokenize</text><text x="807" y="126" class="c sm">add BOS … EOS</text><text x="807" y="140" class="c sm">→ token sequence</text>
+  <rect x="892" y="86" width="108" height="70" rx="8" class="vi"/><text x="946" y="108" class="c b">5 · Render</text><text x="946" y="126" class="c sm">Wu rasterizer</text><text x="946" y="140" class="c sm">→ image</text>
+  <path class="ar" marker-end="url(#g1)" d="M412 121h18"/><path class="ar" marker-end="url(#g1)" d="M572 121h18"/><path class="ar" marker-end="url(#g1)" d="M722 121h18"/><path class="ar" marker-end="url(#g1)" d="M872 121h18"/>
+  <rect x="272" y="176" width="728" height="50" rx="8" class="rd"/>
+  <text x="636" y="196" class="c b">6 · Self-check</text>
+  <text x="636" y="214" class="c sm">Decode the tokens back to strings, re-render them, and require a pixel-exact match with the stored image.</text>
+
+  <!-- shards -->
+  <path class="ar" marker-end="url(#g1)" d="M636 240V268"/>
+  <text x="650" y="258" class="sm">accumulate examples</text>
+  <rect x="256" y="272" width="380" height="76" rx="10" class="bx" style="fill:var(--panel)"/>
+  <text x="446" y="294" class="c b">Shard buffer</text>
+  <text x="446" y="314" class="c sm">every 1000 examples → one compressed shard</text>
+  <text x="446" y="332" class="c sm">arrays: images (uint8) · tokens (int32, padded) · lengths</text>
+  <path class="ar" marker-end="url(#g1)" d="M636 310h40"/>
+
+  <!-- disk layout -->
+  <path d="M690 270 h290 a12 12 0 0 1 12 12 v150 a12 12 0 0 1 -12 12 h-290 a12 12 0 0 1 -12 -12 v-150 a12 12 0 0 1 12 -12z" class="gr"/>
+  <text x="835" y="294" class="c b">artifacts/generated_data/dataset/</text>
+  <text x="702" y="320" class="mono">train/        shard_00000 … shard_00007</text>
+  <text x="702" y="340" class="mono">validation/   shard_00000</text>
+  <text x="702" y="360" class="mono">test/         shard_00000</text>
+  <text x="702" y="386" class="mono" style="fill:var(--accent)">metadata.json</text>
+  <text x="702" y="404" class="sm">version · image size · dtype · geometry · render</text>
+  <text x="702" y="418" class="sm">settings · token ids · string-count stats · seeds ·</text>
+  <text x="702" y="432" class="sm">per-split counts · full config snapshot</text>
+  <path class="ar dash" marker-end="url(#g1)" d="M210 70H240" style="display:none"/>
+  <path class="ar" marker-end="url(#g1)" d="M210 70 H254"/>
+  <text x="260" y="420" class="sm">Default size: 8 000 train · 1 000 val · 1 000 test.</text>
+  <text x="260" y="438" class="sm">Written to a temp dir first; no overwrite unless asked.</text>
+</svg>
+<figcaption>Figure 5 — Offline dataset generation. Each split gets its own derived seed, so splits are independent and the whole dataset is reproducible from the config.</figcaption>
+</figure>
+
+<h3>What matters about this stage</h3>
+<ul>
+  <li><b>Unbiased, exact labels.</b> Because strings are sampled uniformly from all valid pairs (two different pins, any combination of sides), the label is the true generating configuration. The task is well-posed: image → the configuration that drew it.</li>
+  <li><b>Heavy-dense images.</b> With ~1000 strings on average the images are dense, so the model has to resolve many overlapping lines from a 512 × 512 picture.</li>
+  <li><b>Built-in consistency check.</b> Every example is tokenized, decoded and re-rendered before it is stored; a mismatch aborts the generation rather than writing a bad pair.</li>
+  <li><b>Self-describing storage.</b> The metadata records everything that influenced the data. Training compares it with the active configuration and refuses to start on a mismatch (§6).</li>
+  <li><b>Shards instead of files-per-example.</b> Examples are grouped into compressed archives with padded token arrays and true lengths, keeping loading efficient.</li>
+</ul>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="load">
+<h2><span class="n">6</span>Loading and batching</h2>
+<p class="lead">Between disk and model sit two small components: a reader that serves single examples from shards and a collator that turns a list of examples into one training batch.</p>
+
+<h3>6.1 Dataset loader</h3>
+<ol class="steps">
+  <li><b>Validate first.</b> Reads <code>metadata.json</code> and compares image size, pin count, frame radius, pin diameter, supersampling, token ids and sequence-length limit with the active model configuration. Any disagreement stops training with a descriptive error; there is no fallback to on-the-fly generation.</li>
+  <li><b>Index shards.</b> Finds the shard files of the requested split and records how many examples each holds, so a global example index can be mapped to (shard, position) by binary search.</li>
+  <li><b>Serve an example.</b> Loads the needed shard into a small cache, drops the storage padding, keeps BOS and EOS, and converts the image to float in [0, 1] with the same “0 = white, 1 = dark” convention.</li>
+</ol>
+
+<h3>6.2 Collator: teacher-forcing batches</h3>
+<p>A full sequence is cut into a <b>decoder input</b> (everything except the last token) and a <b>target</b> (everything except the first). The model sees <i>BOS</i> and must predict the first endpoint, sees the first endpoint and predicts the second, and so on, up to predicting <i>EOS</i>. Sequences of different length are padded to the longest in the batch; padded target positions are marked so they never contribute to the loss.</p>
+<figure>
+<svg viewBox="0 0 1000 330" role="img" aria-label="Shift and pad example">
+  <text x="10" y="22" class="b">Two examples in one batch (short one padded)</text>
+  <g class="c mono">
+    <!-- seq A -->
+    <text x="10" y="64" class="sm" style="text-anchor:start">sequence A</text>
+    <g transform="translate(120,40)">
+      <rect width="62" height="34" class="am"/><text x="31" y="21">BOS</text>
+      <rect x="64" width="62" height="34" class="bl"/><text x="95" y="21">37</text>
+      <rect x="128" width="62" height="34" class="gr"/><text x="159" y="21">182</text>
+      <rect x="192" width="62" height="34" class="bl"/><text x="223" y="21">91</text>
+      <rect x="256" width="62" height="34" class="gr"/><text x="287" y="21">302</text>
+      <rect x="320" width="62" height="34" class="am"/><text x="351" y="21">EOS</text>
+    </g>
+    <text x="10" y="104" class="sm" style="text-anchor:start">sequence B</text>
+    <g transform="translate(120,80)">
+      <rect width="62" height="34" class="am"/><text x="31" y="21">BOS</text>
+      <rect x="64" width="62" height="34" class="bl"/><text x="95" y="21">5</text>
+      <rect x="128" width="62" height="34" class="gr"/><text x="159" y="21">44</text>
+      <rect x="192" width="62" height="34" class="am"/><text x="223" y="21">EOS</text>
+    </g>
+  </g>
+  <text x="10" y="150" class="b">→ after shifting and padding</text>
+  <g class="c mono">
+    <text x="10" y="184" class="sm" style="text-anchor:start">decoder input A</text>
+    <g transform="translate(120,160)">
+      <rect width="62" height="34" class="am"/><text x="31" y="21">BOS</text><rect x="64" width="62" height="34" class="bl"/><text x="95" y="21">37</text><rect x="128" width="62" height="34" class="gr"/><text x="159" y="21">182</text><rect x="192" width="62" height="34" class="bl"/><text x="223" y="21">91</text><rect x="256" width="62" height="34" class="gr"/><text x="287" y="21">302</text>
+    </g>
+    <text x="10" y="224" class="sm" style="text-anchor:start">decoder input B</text>
+    <g transform="translate(120,200)">
+      <rect width="62" height="34" class="am"/><text x="31" y="21">BOS</text><rect x="64" width="62" height="34" class="bl"/><text x="95" y="21">5</text><rect x="128" width="62" height="34" class="gr"/><text x="159" y="21">44</text>
+      <rect x="192" width="62" height="34" class="bx dash"/><text x="223" y="21" style="fill:var(--muted)">pad</text><rect x="256" width="62" height="34" class="bx dash"/><text x="287" y="21" style="fill:var(--muted)">pad</text>
+    </g>
+    <text x="500" y="184" class="sm" style="text-anchor:start">target labels A</text>
+    <g transform="translate(610,160)">
+      <rect width="62" height="34" class="bl"/><text x="31" y="21">37</text><rect x="64" width="62" height="34" class="gr"/><text x="95" y="21">182</text><rect x="128" width="62" height="34" class="bl"/><text x="159" y="21">91</text><rect x="192" width="62" height="34" class="gr"/><text x="223" y="21">302</text><rect x="256" width="62" height="34" class="am"/><text x="287" y="21">EOS</text>
+    </g>
+    <text x="500" y="224" class="sm" style="text-anchor:start">target labels B</text>
+    <g transform="translate(610,200)">
+      <rect width="62" height="34" class="bl"/><text x="31" y="21">5</text><rect x="64" width="62" height="34" class="gr"/><text x="95" y="21">44</text><rect x="128" width="62" height="34" class="am"/><text x="159" y="21">EOS</text>
+      <rect x="192" width="62" height="34" class="bx dash"/><text x="223" y="21" style="fill:var(--muted)">ignore</text><rect x="256" width="62" height="34" class="bx dash"/><text x="287" y="21" style="fill:var(--muted)">ignore</text>
+    </g>
+    <text x="10" y="264" class="sm" style="text-anchor:start">attention mask B</text>
+    <g transform="translate(120,240)" style="font-size:12px">
+      <text x="31" y="21">1</text><text x="95" y="21">1</text><text x="159" y="21">1</text><text x="223" y="21">0</text><text x="287" y="21">0</text>
+    </g>
+  </g>
+  <text x="10" y="306" class="sm">The mask is built from true lengths rather than token values, because the EOS id doubles as harmless input padding. Images are stacked into a [B, 1, 512, 512] tensor.</text>
+</svg>
+<figcaption>Figure 6 — Teacher-forcing batch construction. Inputs and targets are the same sequence offset by one token.</figcaption>
+</figure>
+</section>
+
+<!-- ============ 7 ============ -->
+<section id="model">
+<h2><span class="n">7</span>The model: encoder and decoder</h2>
+<p class="lead">A single network, <i>EncoderDecoder</i>, owns three trainable parts: an image tokenizer (CNN), an image encoder (Transformer), and a decoder (GPT-2 with cross-attention). Its two entry points are a teacher-forced forward pass for training and a generation routine for inference.</p>
+
+<figure>
+<svg viewBox="0 0 1040 700" role="img" aria-label="Encoder-decoder architecture with tensor shapes">
+  <defs>
+    <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+    <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker>
+  </defs>
+
+  <!-- ENCODER side -->
+  <rect x="10" y="10" width="480" height="680" rx="14" fill="none" stroke="var(--blue)" stroke-dasharray="5 5"/>
+  <text x="26" y="34" class="ttl" style="fill:var(--blue)">ENCODER — image → memory</text>
+
+  <rect x="110" y="52" width="280" height="44" rx="8" class="gr"/><text x="250" y="72" class="c b">Grayscale image</text><text x="250" y="88" class="c sm">1 × 512 × 512 · 0 = white, 1 = dark</text>
+  <path class="ar" marker-end="url(#m1)" d="M250 96V114"/>
+
+  <rect x="40" y="116" width="420" height="188" rx="10" class="bl"/>
+  <text x="250" y="138" class="c b">Image tokenizer (CNN)</text>
+  <g>
+    <rect x="58" y="152" width="84" height="64" rx="6" class="bx"/><text x="100" y="172" class="c md">Conv 3×3</text><text x="100" y="188" class="c md">stride 2</text><text x="100" y="204" class="c sm">32 × 256²</text>
+    <rect x="152" y="152" width="84" height="64" rx="6" class="bx"/><text x="194" y="172" class="c md">Conv 3×3</text><text x="194" y="188" class="c md">stride 2</text><text x="194" y="204" class="c sm">64 × 128²</text>
+    <rect x="246" y="152" width="84" height="64" rx="6" class="bx"/><text x="288" y="172" class="c md">Conv 3×3</text><text x="288" y="188" class="c md">stride 2</text><text x="288" y="204" class="c sm">128 × 64²</text>
+    <rect x="340" y="152" width="102" height="64" rx="6" class="bx"/><text x="391" y="172" class="c md">Conv 3×3</text><text x="391" y="188" class="c md">stride 2</text><text x="391" y="204" class="c sm">256 × 32²</text>
+    <path class="ar" marker-end="url(#m1)" d="M142 184h8"/><path class="ar" marker-end="url(#m1)" d="M236 184h8"/><path class="ar" marker-end="url(#m1)" d="M330 184h8"/>
+  </g>
+  <text x="250" y="238" class="c sm">each block = convolution → group norm → GELU</text>
+  <rect x="58" y="250" width="180" height="42" rx="6" class="bx"/><text x="148" y="268" class="c md">Adaptive average pool</text><text x="148" y="284" class="c sm">→ fixed 16 × 16 grid</text>
+  <rect x="262" y="250" width="180" height="42" rx="6" class="bx"/><text x="352" y="268" class="c md">Flatten + linear</text><text x="352" y="284" class="c sm">256 positions × 256 dim</text>
+  <path class="ar" marker-end="url(#m1)" d="M238 271h22"/>
+  <path class="ar" marker-end="url(#m1)" d="M250 304V326"/>
+
+  <rect x="110" y="328" width="280" height="56" rx="8" class="bl"/>
+  <text x="250" y="350" class="c b">+ learned spatial position embedding</text><text x="250" y="368" class="c sm">one vector per grid cell → image tokens [256 × 256]</text>
+  <path class="ar" marker-end="url(#m1)" d="M250 384V406"/>
+
+  <rect x="40" y="408" width="420" height="150" rx="10" class="vi"/>
+  <text x="250" y="430" class="c b">Image encoder (Transformer, 4 layers)</text>
+  <rect x="70" y="444" width="360" height="104" rx="8" class="bx"/>
+  <text x="250" y="466" class="c md">per layer (pre-norm):</text>
+  <rect x="90" y="476" width="150" height="30" rx="5" class="vi"/><text x="165" y="496" class="c md">Self-attention (8 heads)</text>
+  <rect x="260" y="476" width="150" height="30" rx="5" class="vi"/><text x="335" y="496" class="c md">Feed-forward (GELU)</text>
+  <path class="ar" marker-end="url(#m1)" d="M240 491h18"/>
+  <text x="250" y="530" class="c sm">every image cell can look at every other cell — no masking</text>
+  <path class="ar" marker-end="url(#m1)" d="M250 558V586"/>
+
+  <rect x="90" y="588" width="320" height="64" rx="10" class="gr"/>
+  <text x="250" y="612" class="c b">Memory  [256 × 256]</text><text x="250" y="630" class="c sm">contextualised image tokens</text><text x="250" y="644" class="c sm">(read by every decoder layer)</text>
+
+  <!-- DECODER side -->
+  <rect x="550" y="10" width="480" height="680" rx="14" fill="none" stroke="var(--green)" stroke-dasharray="5 5"/>
+  <text x="566" y="34" class="ttl" style="fill:var(--green)">DECODER — memory + previous tokens → next token</text>
+
+  <rect x="580" y="52" width="420" height="44" rx="8" class="am"/><text x="790" y="72" class="c b">Decoder input tokens</text><text x="790" y="88" class="c sm">BOS, a₁, b₁, a₂, … (teacher-forced or generated)</text>
+  <path class="ar" marker-end="url(#m1)" d="M790 96V114"/>
+
+  <rect x="580" y="116" width="420" height="104" rx="10" class="am"/>
+  <text x="790" y="138" class="c b">Input embedding = sum of three lookups</text>
+  <rect x="596" y="150" width="124" height="54" rx="6" class="bx"/><text x="658" y="170" class="c md">token</text><text x="658" y="186" class="c sm">which of 514 symbols</text>
+  <rect x="728" y="150" width="124" height="54" rx="6" class="bx"/><text x="790" y="170" class="c md">string index</text><text x="790" y="186" class="c sm">1st, 2nd, … string</text>
+  <rect x="860" y="150" width="124" height="54" rx="6" class="bx"/><text x="922" y="170" class="c md">endpoint slot</text><text x="922" y="186" class="c sm">first or second</text>
+  <text x="724" y="182" class="c b">+</text><text x="856" y="182" class="c b">+</text>
+  <path class="ar" marker-end="url(#m1)" d="M790 220V242"/>
+
+  <rect x="580" y="244" width="420" height="262" rx="10" class="vi"/>
+  <text x="790" y="266" class="c b">GPT-2 stack (4 blocks, 8 heads)</text>
+  <rect x="610" y="278" width="360" height="212" rx="8" class="bx"/>
+  <text x="790" y="298" class="c md">each block, in order:</text>
+  <rect x="640" y="308" width="300" height="38" rx="6" class="vi"/><text x="790" y="326" class="c md">1 · Causal self-attention</text><text x="790" y="340" class="c sm">sees only earlier tokens</text>
+  <rect x="640" y="360" width="300" height="46" rx="6" class="gr"/><text x="790" y="378" class="c md b">2 · Cross-attention to image memory</text><text x="790" y="394" class="c sm">queries from tokens; keys/values from memory</text>
+  <rect x="640" y="420" width="300" height="38" rx="6" class="vi"/><text x="790" y="438" class="c md">3 · Feed-forward network</text><text x="790" y="452" class="c sm">residual connections + layer norm throughout</text>
+  <path class="ar" marker-end="url(#m1)" d="M790 346V358"/><path class="ar" marker-end="url(#m1)" d="M790 406V418"/>
+  <text x="790" y="480" class="c sm">GPT-2’s own positional table is frozen at zero; the structural embeddings above replace it</text>
+  <path class="ar" marker-end="url(#m1)" d="M790 506V528"/>
+
+  <rect x="580" y="530" width="420" height="44" rx="8" class="bl"/><text x="790" y="550" class="c b">Linear head</text><text x="790" y="566" class="c sm">→ logits over 514 symbols at every position</text>
+  <path class="ar" marker-end="url(#m1)" d="M790 574V596"/>
+  <rect x="580" y="598" width="420" height="54" rx="8" class="gr"/><text x="790" y="620" class="c b">Next-token distribution</text><text x="790" y="638" class="c sm">training: compared with labels · inference: constrained, then argmax / sample</text>
+
+  <!-- memory -> decoder cross attention -->
+  <path class="arA" marker-end="url(#m2)" d="M410 620 H520 V383 H638"/>
+  <text x="500" y="612" class="sm" style="fill:var(--accent);text-anchor:end">memory</text>
+</svg>
+<figcaption>Figure 7 — Full network. The encoder produces a fixed 256-token memory from the image; the decoder consults it in every block via cross-attention while it writes the sequence one token at a time. Sizes shown are the defaults.</figcaption>
+</figure>
+
+<h3>7.1 The encoder, step by step</h3>
+<ol class="steps">
+  <li><b>Validate and normalise.</b> The tokenizer checks the shape (one channel, configured size) and brings intensities into [0, 1], whether the input arrives as 8-bit or float.</li>
+  <li><b>Convolutional feature extraction.</b> Four stride-2 convolution blocks shrink 512 × 512 to 32 × 32 while growing channels from 1 to 256. This turns thin lines into local texture and direction features.</li>
+  <li><b>Fixed token grid.</b> An adaptive average pool reduces the map to 16 × 16 = 256 cells, so the number of image tokens is independent of intermediate sizes.</li>
+  <li><b>Project and position.</b> Each cell’s 256-channel feature vector goes through a linear layer to the model width (256). A learned embedding per grid cell is then added, so the model knows where on the frame each token came from.</li>
+  <li><b>Global context.</b> Four Transformer encoder layers let all 256 tokens exchange information. Their output, the <i>memory</i>, is what the decoder reads. There are no pin-specific tokens, polar coordinates or multi-scale branches; the design is intentionally plain.</li>
+</ol>
+
+<h3>7.2 The decoder, step by step</h3>
+<ol class="steps">
+  <li><b>Embed tokens with structure.</b> Each input token embedding is added to a <i>string-index</i> embedding and an <i>endpoint-slot</i> embedding. Position is therefore expressed as “string #k, first/second endpoint” rather than a raw offset, which reflects how the sequence is organised. BOS and the first endpoint share structural slots and are distinguished by the token itself.</li>
+  <li><b>Causal self-attention.</b> Each token attends to earlier tokens only, so the model can see which strings it already placed.</li>
+  <li><b>Cross-attention to the image.</b> The same tokens query the 256-token memory. This is where the model looks at the picture to decide what to write next. It is repeated in all four blocks.</li>
+  <li><b>Feed-forward and output.</b> After the last block, a linear head produces a score for each of the 514 symbols.</li>
+</ol>
+<div class="note ok"><b>Why these position embeddings?</b> Positions in the target run up to 4000 tokens, but their meaning is periodic: the sequence is pairs. Splitting position into “which string” and “which end” gives the model an explicit handle on pairing, so that it can learn, for example, that the second endpoint of a string should be greater than the first.</div>
+</section>
+
+<!-- ============ 8 ============ -->
+<section id="train">
+<h2><span class="n">8</span>Stage B — Training</h2>
+<p class="lead">Plain supervised learning with teacher forcing. There is no reinforcement learning, no differentiable renderer, and no sampling inside the training loop.</p>
+<figure>
+<svg viewBox="0 0 1040 400" role="img" aria-label="Training loop">
+  <defs><marker id="t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+  <marker id="t2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+
+  <rect x="10" y="20" width="190" height="86" rx="10" class="am"/><text x="105" y="44" class="c b">Startup checks</text><text x="105" y="62" class="c sm">dataset exists</text><text x="105" y="76" class="c sm">metadata ≙ model config</text><text x="105" y="90" class="c sm">seeds fixed</text>
+  <path class="ar" marker-end="url(#t1)" d="M200 63h32"/>
+
+  <rect x="232" y="20" width="780" height="360" rx="12" fill="none" stroke="var(--line)" stroke-dasharray="4 4"/>
+  <text x="248" y="42" class="b">for each epoch (20 by default)</text>
+
+  <rect x="250" y="58" width="170" height="64" rx="8" class="bx"/><text x="335" y="80" class="c b">Batch</text><text x="335" y="98" class="c sm">32 × (image, shifted</text><text x="335" y="112" class="c sm">tokens, labels, mask)</text>
+  <rect x="450" y="58" width="170" height="64" rx="8" class="vi"/><text x="535" y="80" class="c b">Forward</text><text x="535" y="98" class="c sm">encoder → memory</text><text x="535" y="112" class="c sm">decoder → logits</text>
+  <rect x="650" y="58" width="160" height="64" rx="8" class="bx"/><text x="730" y="80" class="c b">Cross-entropy</text><text x="730" y="98" class="c sm">over valid target</text><text x="730" y="112" class="c sm">positions only</text>
+  <rect x="840" y="58" width="150" height="64" rx="8" class="bx"/><text x="915" y="80" class="c b">Update</text><text x="915" y="98" class="c sm">backprop · clip grad</text><text x="915" y="112" class="c sm">AdamW step</text>
+  <path class="ar" marker-end="url(#t1)" d="M420 90h28"/><path class="ar" marker-end="url(#t1)" d="M620 90h28"/><path class="ar" marker-end="url(#t1)" d="M810 90h28"/>
+  <path class="ar dash" marker-end="url(#t1)" d="M915 122 V150 H335 V124"/>
+  <text x="625" y="146" class="c sm">repeat for every training batch</text>
+
+  <rect x="250" y="186" width="250" height="78" rx="8" class="bx"/><text x="375" y="208" class="c b">Validation pass</text><text x="375" y="226" class="c sm">same loss, no gradients,</text><text x="375" y="240" class="c sm">averaged per valid token</text>
+  <rect x="530" y="186" width="220" height="78" rx="8" class="bx"/><text x="640" y="208" class="c b">LR scheduler</text><text x="640" y="226" class="c sm">halve learning rate when</text><text x="640" y="240" class="c sm">validation loss plateaus</text>
+  <rect x="780" y="186" width="210" height="78" rx="8" class="gr"/><text x="885" y="208" class="c b">Checkpointing</text><text x="885" y="226" class="c sm">best.pt when validation</text><text x="885" y="240" class="c sm">improves; last.pt each epoch</text>
+  <path class="ar" marker-end="url(#t1)" d="M500 225h28"/><path class="ar" marker-end="url(#t1)" d="M750 225h28"/>
+  <path class="ar" marker-end="url(#t1)" d="M335 124 V184" style="display:none"/>
+
+  <rect x="250" y="292" width="740" height="70" rx="8" class="bx" style="fill:var(--panel)"/>
+  <text x="270" y="314" class="b">A checkpoint contains</text>
+  <text x="270" y="334" class="sm">model weights · optimizer state · scheduler state · epoch and step counters · best validation loss · loss history · the model configuration used</text>
+  <text x="270" y="350" class="sm">⇒ training can resume exactly; loading refuses a checkpoint whose model configuration differs from the current one.</text>
+  <path class="arA" marker-end="url(#t2)" d="M885 264V290"/>
+</svg>
+<figcaption>Figure 8 — Training loop.</figcaption>
+</figure>
+
+<h3>The loss</h3>
+<p>The objective is next-token cross-entropy averaged over valid target positions. A target position is valid if it is not padding, and every valid position, endpoint tokens and the final EOS alike, counts equally. EOS is therefore learned as an ordinary prediction: the model must decide, from the image, that no more strings are needed. Image-space error is <em>not</em> part of the loss; it can only be measured after generating and rendering, because many different string sets give nearly the same picture.</p>
+</section>
+
+<!-- ============ 9 ============ -->
+<section id="infer">
+<h2><span class="n">9</span>Stage C — Inference</h2>
+<p class="lead">Given any picture and a trained checkpoint, the system writes out a string list and, optionally, renders it for a visual check.</p>
+<figure>
+<svg viewBox="0 0 1040 520" role="img" aria-label="Inference flow with constrained decoding loop">
+  <defs><marker id="i1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+  <marker id="i2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+
+  <!-- top row -->
+  <rect x="10" y="20" width="150" height="74" rx="8" class="gr"/><text x="85" y="44" class="c b">Image file</text><text x="85" y="62" class="c sm">any size / format</text>
+  <rect x="190" y="20" width="190" height="74" rx="8" class="bx"/><text x="285" y="42" class="c b">Preprocess</text><text x="285" y="60" class="c sm">grayscale · resize to 512²</text><text x="285" y="76" class="c sm">invert: dark ink → 1.0</text>
+  <rect x="410" y="20" width="170" height="74" rx="8" class="vi"/><text x="495" y="42" class="c b">Encode once</text><text x="495" y="60" class="c sm">CNN + Transformer →</text><text x="495" y="76" class="c sm">memory [256 × 256]</text>
+  <rect x="610" y="20" width="230" height="74" rx="8" class="vi"/><text x="725" y="42" class="c b">Generate tokens</text><text x="725" y="60" class="c sm">step-by-step loop (below)</text><text x="725" y="76" class="c sm">starts at BOS, ends at EOS</text>
+  <rect x="870" y="20" width="160" height="74" rx="8" class="bx"/><text x="950" y="42" class="c b">Decode strings</text><text x="950" y="60" class="c sm">strict validation, sorted</text><text x="950" y="76" class="c sm">list of (a, b) pairs</text>
+  <path class="ar" marker-end="url(#i1)" d="M160 57h28"/><path class="ar" marker-end="url(#i1)" d="M380 57h28"/><path class="ar" marker-end="url(#i1)" d="M580 57h28"/><path class="ar" marker-end="url(#i1)" d="M840 57h28"/>
+  <path class="ar" marker-end="url(#i1)" d="M950 94 V120"/>
+  <rect x="870" y="122" width="160" height="50" rx="8" class="bx"/><text x="950" y="143" class="c b">Rasterize (optional)</text><text x="950" y="159" class="c sm">same renderer as training</text>
+  <path class="ar" marker-end="url(#i1)" d="M950 172 V198"/>
+  <rect x="830" y="200" width="200" height="50" rx="8" class="gr"/><text x="930" y="221" class="c b">Outputs</text><text x="930" y="237" class="c sm">string list · preview image (PNG)</text>
+
+  <!-- loop -->
+  <rect x="10" y="130" width="780" height="380" rx="12" fill="none" stroke="var(--violet)" stroke-dasharray="5 5"/>
+  <text x="26" y="152" class="ttl" style="fill:var(--violet)">Autoregressive generation loop (one token per iteration)</text>
+
+  <rect x="30" y="172" width="160" height="70" rx="8" class="am"/><text x="110" y="194" class="c b">Sequence so far</text><text x="110" y="212" class="c sm">BOS, a₁, b₁, …</text><text x="110" y="226" class="c sm">(cached attention keys)</text>
+  <rect x="220" y="172" width="170" height="70" rx="8" class="vi"/><text x="305" y="194" class="c b">Decoder step</text><text x="305" y="212" class="c sm">only the newest token is</text><text x="305" y="226" class="c sm">computed; past is cached</text>
+  <rect x="420" y="172" width="150" height="70" rx="8" class="bx"/><text x="495" y="194" class="c b">Logits (514)</text><text x="495" y="212" class="c sm">raw scores for the</text><text x="495" y="226" class="c sm">next symbol</text>
+  <rect x="600" y="172" width="170" height="70" rx="8" class="rd"/><text x="685" y="194" class="c b">Validity mask</text><text x="685" y="212" class="c sm">forbidden tokens → −∞</text><text x="685" y="226" class="c sm">(rules below)</text>
+  <path class="ar" marker-end="url(#i1)" d="M190 207h28"/><path class="ar" marker-end="url(#i1)" d="M390 207h28"/><path class="ar" marker-end="url(#i1)" d="M570 207h28"/>
+  <path class="ar" marker-end="url(#i1)" d="M685 242 V270"/>
+  <rect x="580" y="272" width="190" height="56" rx="8" class="bx"/><text x="675" y="294" class="c b">Pick next token</text><text x="675" y="312" class="c sm">argmax, or temperature sampling</text>
+  <path class="arA" marker-end="url(#i2)" d="M580 300 H110 V244"/>
+  <text x="345" y="294" class="c sm" style="fill:var(--accent)">append and repeat</text>
+  <path class="ar dash" marker-end="url(#i1)" d="M770 300 H800 V57" style="display:none"/>
+  <text x="675" y="346" class="c sm">stop when EOS is chosen, or when the</text><text x="675" y="360" class="c sm">string limit is reached (EOS is forced)</text>
+
+  <!-- rules -->
+  <rect x="30" y="366" width="740" height="130" rx="10" class="bx" style="fill:var(--panel)"/>
+  <text x="46" y="388" class="b">What the validity mask enforces</text>
+  <text x="46" y="410" class="md">• <tspan class="b">After a complete string</tspan> (even position): EOS is allowed; so is any first endpoint a that does not break the sort order and still</text>
+  <text x="60" y="426" class="md">  leaves at least one legal partner. At the string limit, only EOS.</text>
+  <text x="46" y="446" class="md">• <tspan class="b">After a first endpoint a</tspan>: only a second endpoint b with b &gt; a on a different pin. EOS and BOS are not allowed.</text>
+  <text x="46" y="466" class="md">• <tspan class="b">Against the previous string (a′, b′)</tspan>: a must be ≥ a′; if a = a′, b must be &gt; b′. This also rules out duplicates.</text>
+  <text x="46" y="486" class="sm">Result: every generated sequence is a valid canonical string set by construction, so decoding never fails on structure.</text>
+</svg>
+<figcaption>Figure 9 — Inference. The image is encoded once; the decoder then runs token by token with cached attention state and a rule-based mask over its output scores.</figcaption>
+</figure>
+
+<h3>Why constrain generation?</h3>
+<p>The model is trained only on canonical sequences, but nothing in the loss prevents it from assigning probability to impossible tokens (a self-loop, an out-of-order string, a premature EOS after one endpoint). The mask injects the sequence grammar at generation time, so even an imperfect model yields a configuration that can be rendered. The model still decides <em>which</em> legal token to choose and <em>when</em> to stop; the mask only removes what could never be correct.</p>
+<h3>Decoding options</h3>
+<p>Generation is greedy by default. Temperature sampling is available. A maximum string count (default 2000) caps the length of the sequence; reaching it forces EOS. The inference input path converts ordinary images (black ink on white) to the project’s darkness convention, so users can feed pictures directly.</p>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="eval">
+<h2><span class="n">10</span>Stage D — Evaluation</h2>
+<p class="lead">The design separates <em>sequence accuracy</em> from <em>image quality</em>, because many different string sets render to nearly the same picture.</p>
+<div class="grid">
+  <div class="card"><h4><span class="tag t-blue">Sequence-level</span>Did it copy the label?</h4><p>Teacher-forced token loss and token accuracy, and exact match of whole strings. These measure fidelity to the one sampled configuration that generated the image.</p></div>
+  <div class="card"><h4><span class="tag t-green">Image-level</span>Does it look right?</h4><p>Generate tokens from the test image, decode to strings, render with the same rasterizer, and compute mean squared error against the target. This is the metric that matters visually and it is never used as a loss.</p></div>
+  <div class="card"><h4><span class="tag t-amber">Behavioural</span>Does it stop sensibly?</h4><p>Generated string count versus truth and how often generation ends by EOS rather than hitting the limit.</p></div>
+</div>
+<div class="note"><b>Implementation status.</b> The evaluator exists as an interface (inputs: model, tokenizer, rasterizer, a data loader; outputs: a dictionary of metrics) but has no concrete implementation yet, and there is no evaluation script. Training currently tracks only training and validation loss. See §12.</div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="deps">
+<h2><span class="n">11</span>Module dependencies</h2>
+<p class="lead">The codebase is layered so that training does not depend on data generation or rendering, and so that all stages meet in the shared kernel. Interfaces are defined separately from implementations in most packages.</p>
+<figure>
+<svg viewBox="0 0 1040 470" role="img" aria-label="Package dependency layers">
+  <defs><marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+  <!-- layer labels -->
+  <text x="10" y="52" class="sm">entry points</text><text x="10" y="162" class="sm">workflows</text><text x="10" y="272" class="sm">components</text><text x="10" y="382" class="sm">foundation</text>
+  <path class="lane" d="M100 100H1030M100 210H1030M100 320H1030"/>
+
+  <g>
+    <rect x="110" y="26" width="170" height="44" rx="8" class="rd"/><text x="195" y="53" class="c md b">scripts/generate_data</text>
+    <rect x="300" y="26" width="170" height="44" rx="8" class="rd"/><text x="385" y="53" class="c md b">scripts/train</text>
+    <rect x="490" y="26" width="170" height="44" rx="8" class="rd"/><text x="575" y="53" class="c md b">scripts/infer</text>
+    <rect x="680" y="26" width="170" height="44" rx="8" class="rd dash"/><text x="765" y="53" class="c md b">scripts/evaluate (n/a)</text>
+
+    <rect x="110" y="136" width="170" height="52" rx="8" class="bx"/><text x="195" y="158" class="c md b">data/synthetic_dataset</text><text x="195" y="174" class="c sm">offline writer</text>
+    <rect x="300" y="136" width="170" height="52" rx="8" class="bx"/><text x="385" y="158" class="c md b">training/trainer</text><text x="385" y="174" class="c sm">loop · checkpoints</text>
+    <rect x="490" y="136" width="170" height="52" rx="8" class="bx"/><text x="575" y="158" class="c md b">inference/inference</text><text x="575" y="174" class="c sm">checkpoint → strings</text>
+    <rect x="680" y="136" width="170" height="52" rx="8" class="bx dash"/><text x="765" y="158" class="c md b">evaluation/evaluator</text><text x="765" y="174" class="c sm">interface only</text>
+
+    <rect x="110" y="246" width="110" height="52" rx="8" class="bx"/><text x="165" y="268" class="c md b">data/</text><text x="165" y="284" class="c sm">string generator</text>
+    <rect x="232" y="246" width="110" height="52" rx="8" class="bx"/><text x="287" y="268" class="c md b">data/</text><text x="287" y="284" class="c sm">loader · collator</text>
+    <rect x="354" y="246" width="200" height="52" rx="8" class="vi"/><text x="454" y="268" class="c md b">models/</text><text x="454" y="284" class="c sm">encoder–decoder · encoder · decoder</text>
+    <rect x="566" y="246" width="130" height="52" rx="8" class="vi"/><text x="631" y="268" class="c md b">image tokenizer</text><text x="631" y="284" class="c sm">CNN front end</text>
+
+    <rect x="110" y="356" width="150" height="52" rx="8" class="am"/><text x="185" y="378" class="c md b">configs/</text><text x="185" y="394" class="c sm">model · data · train · infer</text>
+    <rect x="276" y="356" width="150" height="52" rx="8" class="am"/><text x="351" y="378" class="c md b">rendering/geometry</text><text x="351" y="394" class="c sm">pins · attachments</text>
+    <rect x="442" y="356" width="150" height="52" rx="8" class="am"/><text x="517" y="378" class="c md b">rendering/rasterizer</text><text x="517" y="394" class="c sm">Wu lines · downsample</text>
+    <rect x="608" y="356" width="150" height="52" rx="8" class="am"/><text x="683" y="378" class="c md b">string tokenizer</text><text x="683" y="394" class="c sm">tokens ⇄ strings</text>
+    <rect x="774" y="356" width="130" height="52" rx="8" class="bx"/><text x="839" y="378" class="c md b">utils/</text><text x="839" y="394" class="c sm">seeding</text>
+  </g>
+  <!-- representative edges -->
+  <g class="ar" marker-end="url(#d1)">
+    <path d="M195 70V134"/><path d="M385 70V134"/><path d="M575 70V134"/>
+    <path d="M195 188V244" /><path d="M150 188 L150 244" style="display:none"/>
+    <path d="M385 188 V222 H454 V244"/><path d="M385 188 V222 H287 V244" />
+    <path d="M575 188 V222 H454 V244"/><path d="M575 188 V222 H631 V244" style="display:none"/>
+    <path d="M165 298 V328 H683 V354"/>
+    <path d="M287 298 V354" style="display:none"/>
+    <path d="M454 298 V354" style="display:none"/>
+    <path d="M517 356 V320" style="display:none"/>
+    <path d="M195 188 V222 H351 V354" />
+    <path d="M195 188 V222 H517 V354" />
+    <path d="M575 188 V232 H700 V342 H700 V354" style="display:none"/>
+  </g>
+  <rect x="10" y="426" width="1020" height="36" rx="8" class="bx" style="fill:var(--panel)"/>
+  <text x="520" y="449" class="c sm">Key rule: trainer ⟶ loader · collator · model only. It never touches the string generator, dataset writer or rasterizer.</text>
+</svg>
+<figcaption>Figure 10 — Layers. Entry points orchestrate workflows; workflows use components; everything shares the foundation. Edges shown are representative, not exhaustive.</figcaption>
+</figure>
+
+<h3>Data hand-offs between stages</h3>
+<table>
+  <tr><th>From → to</th><th>Carried by</th><th>What must agree</th></tr>
+  <tr><td>Generation → training</td><td>Dataset directory (shards + metadata)</td><td>Geometry, image size, token ids, string limits — checked against metadata at load time.</td></tr>
+  <tr><td>Training → inference / evaluation</td><td>Checkpoint file</td><td>The full model configuration is stored inside it and compared on load.</td></tr>
+  <tr><td>Inference → user</td><td>String list, preview image</td><td>Rendering settings equal those used for the training images, so the preview is directly comparable.</td></tr>
+</table>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="status">
+<h2><span class="n">12</span>Implementation status and observations</h2>
+<p class="lead">How the code currently relates to the written specification at the repository root, and a few properties worth knowing.</p>
+<table>
+  <tr><th style="width:26%">Area</th><th>State</th></tr>
+  <tr><td>Dataset generation</td><td><span class="tag t-green">done</span>Generator, tokenizer, rasterizer, sharded writer, metadata, per-split seeds, overwrite protection and the self-check are all present.</td></tr>
+  <tr><td>Model</td><td><span class="tag t-green">done</span>CNN tokenizer, Transformer encoder, GPT-2 decoder with cross-attention and structural position embeddings, cached generation with validity mask.</td></tr>
+  <tr><td>Training</td><td><span class="tag t-green">done</span>Teacher-forced loop, AdamW, plateau scheduler, gradient clipping, best/last checkpoints, resume.</td></tr>
+  <tr><td>Inference</td><td><span class="tag t-green">done</span>File or tensor input, constrained generation, strict decoding, optional rendered preview.</td></tr>
+  <tr><td>Evaluation</td><td><span class="tag t-amber">partial</span>Only an interface. No reconstruction MSE, token or exact-pair accuracy, string-count or EOS-rate reporting, and no evaluation entry point yet.</td></tr>
+  <tr><td>Loss module</td><td><span class="tag t-amber">inline</span>The spec lists a separate loss module; cross-entropy is computed directly in the trainer instead.</td></tr>
+  <tr><td>Training metrics</td><td><span class="tag t-amber">minimal</span>Train and validation loss only; accuracy and image error are not tracked during training.</td></tr>
+</table>
+
+<h3>Properties worth knowing</h3>
+<ul>
+  <li><b>The rasterizer needs a GPU.</b> It is implemented as a parallel GPU kernel and refuses to start without CUDA. Dataset generation and image previews therefore require a GPU, while training itself does not rasterize.</li>
+  <li><b>Fixed image resolution.</b> The pins, the CNN and the position embeddings all assume 512 × 512; other sizes are rejected rather than resized inside the model.</li>
+  <li><b>Long sequences.</b> With ~1000 strings per image, targets are ~2000 tokens, up to 4002. Memory and decoding time are dominated by the decoder’s self-attention and the step-by-step generation loop, not by the image side, which is a constant 256 tokens.</li>
+  <li><b>Grammar is enforced in two places.</b> The tokenizer rejects non-canonical sequences when decoding, and the generation mask prevents them from being produced. The two must stay in sync.</li>
+  <li><b>Ambiguity of the task.</b> Different string sets can render to almost identical images, yet the training target is one specific set. Sequence accuracy will therefore understate quality, which is why image-space evaluation is a separate design item.</li>
+  <li><b>Constraint-mask cost.</b> The mask is computed per sequence in a loop on each step, which is simple and correct but is a likely hotspot for long generations.</li>
+</ul>
+</section>
+
+</main>
+</body>
+</html>
