@@ -461,8 +461,7 @@ class GPT2Decoder(IDecoder):
         max_strings: int,
     ) -> torch.Tensor:
         """Mask tokens that violate string-art sequence constraints."""
-        vocab_size = 514
-        endpoint_vocab_size = 512
+        endpoint_vocab_size = self.config.num_pins * 2
         bos_id = self.config.bos_token_id
         eos_id = self.config.eos_token_id
 
@@ -472,16 +471,19 @@ class GPT2Decoder(IDecoder):
         for batch_idx in range(sequences.shape[0]):
             generated = sequences[batch_idx, 1:].tolist()
 
-            # Ignore anything after EOS for finished sequences.
-            if eos_id in generated:
-                generated = generated[:generated.index(eos_id)]
-
             n = len(generated)
             n_edges = n // 2
             at_edge_start = (n % 2 == 0)
 
             original_logits = logits[batch_idx].clone()
-            allowed = torch.zeros(vocab_size, dtype=torch.bool, device=device)
+            allowed = torch.zeros(self.config.vocab_size, dtype=torch.bool, device=device)
+
+            if eos_id in generated:
+                allowed[eos_id] = True
+                logits[batch_idx] = original_logits.masked_fill(
+                    ~allowed, float("-inf")
+                )
+                continue
 
             if at_edge_start:
                 # A complete configuration may terminate here.
@@ -498,11 +500,10 @@ class GPT2Decoder(IDecoder):
                         # Require at least one valid second endpoint.
                         b = torch.arange(endpoint_vocab_size, device=device)
                         valid_b = (
-                            (b > a)
-                            & ((b // 2) != (a // 2))
+                            b // 2 > a // 2
                         )
 
-                        if prev_a is not None:
+                        if prev_a is not None and prev_b is not None:
                             if a < prev_a:
                                 continue
                             if a == prev_a:
@@ -517,8 +518,7 @@ class GPT2Decoder(IDecoder):
                 b = torch.arange(endpoint_vocab_size, device=device)
 
                 valid_b = (
-                    (b > a)
-                    & ((b // 2) != (a // 2))
+                    b // 2 > a // 2
                 )
 
                 # Compare the current edge against the previous complete edge.
