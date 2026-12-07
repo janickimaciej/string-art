@@ -84,8 +84,9 @@ class ImageTokenizer(nn.Module, IImageTokenizer):
         -> Linear feature projection
         -> Learned spatial positional embeddings
 
-    For the default configuration, the output contains 256 spatial
-    tokens, each with config.hidden_dim features.
+    The number of output tokens is token_grid_size squared (1024 for the
+    default 32 x 32 grid; 256 for the earlier 16 x 16 grid), each with
+    config.hidden_dim features.
 
     Intensity convention:
         0.0 = white

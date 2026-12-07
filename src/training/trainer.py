@@ -9,6 +9,7 @@ from torch.utils.data import DataLoader
 from configs.model_config import ModelConfig
 from configs.training_config import TrainingConfig
 from models.encoder_decoder import IEncoderDecoder
+from training.losses import SoftTargetCrossEntropy
 
 
 class ITrainer(ABC):
@@ -128,6 +129,18 @@ class Trainer(ITrainer):
             ),
         )
 
+        # Optimised loss: cross-entropy with optional pin-aware soft
+        # targets. Validation and model selection use hard cross-entropy.
+        self.criterion = SoftTargetCrossEntropy(
+            model_config,
+            weight=float(
+                getattr(training_config, "soft_target_weight", 0.0)
+            ),
+            sigma_pins=float(
+                getattr(training_config, "soft_target_sigma", 1.0)
+            ),
+        ).to(self.device)
+
         self.epoch = 0
         self.global_step = 0
         self.best_validation_loss = float("inf")
@@ -195,7 +208,7 @@ class Trainer(ITrainer):
         self,
         batch: dict[str, torch.Tensor],
     ) -> float:
-        """Run one supervised optimization step."""
+        """Run one optimization step; returns the hard cross-entropy."""
 
         self.model.train()
         self.optimizer.zero_grad(set_to_none=True)
@@ -213,11 +226,7 @@ class Trainer(ITrainer):
             attention_mask=attention_mask,
         )
 
-        loss = F.cross_entropy(
-            logits.reshape(-1, self.model_config.vocab_size),
-            labels.reshape(-1),
-            ignore_index=-100,
-        )
+        loss, hard_loss = self.criterion(logits, labels)
 
         if not torch.isfinite(loss):
             raise FloatingPointError(
@@ -235,7 +244,7 @@ class Trainer(ITrainer):
         self.optimizer.step()
         self.global_step += 1
 
-        return loss.detach().item()
+        return hard_loss.detach().item()
 
     @torch.no_grad()
     def validate(
@@ -325,7 +334,8 @@ class Trainer(ITrainer):
             print(
                 f"Epoch {epoch_number}/{self.epochs} | "
                 f"train_loss={train_loss:.6f} | "
-                f"val_loss={validation_loss:.6f}"
+                f"val_loss={validation_loss:.6f}",
+                flush=True,
             )
 
             if validation_loss < self.best_validation_loss:
@@ -403,10 +413,16 @@ class Trainer(ITrainer):
             current_config = self.model_config.__dict__
 
             for key, value in current_config.items():
-                if saved_config.get(key) != value:
+                # Checkpoints from before the token grid became a
+                # configuration option used a 16 x 16 grid.
+                saved_value = saved_config.get(
+                    key,
+                    16 if key == "token_grid_size" else None,
+                )
+                if saved_value != value:
                     raise ValueError(
                         f"Checkpoint configuration mismatch for {key}: "
-                        f"saved={saved_config.get(key)!r}, "
+                        f"saved={saved_value!r}, "
                         f"current={value!r}."
                     )
 

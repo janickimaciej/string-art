@@ -7,5 +7,8 @@
   "num_workers": 4,
   "model_dir": "artifacts/models/model",
   "log_interval": 100,
-  "seed": 42
+  "seed": 42,
+  "soft_target_weight": 0.7,
+  "soft_target_sigma": 1.0,
+  "shard_cache_size": 2
 }

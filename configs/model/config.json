@@ -11,5 +11,6 @@
   "num_heads": 8,
   "encoder_layers": 4,
   "decoder_layers": 4,
-  "dropout": 0.1
+  "dropout": 0.1,
+  "token_grid_size": 32
 }

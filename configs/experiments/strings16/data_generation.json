@@ -1,0 +1,12 @@
+{
+  "output_dir": "artifacts/generated_data/dataset_16strings",
+  "train_samples": 8000,
+  "validation_samples": 1000,
+  "test_samples": 1000,
+  "min_strings": 16,
+  "max_strings": 16,
+  "avg_strings": 16,
+  "stddev_strings": 0,
+  "seed": 42,
+  "samples_per_shard": 1000
+}

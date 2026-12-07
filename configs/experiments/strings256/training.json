@@ -1,0 +1,14 @@
+{
+  "dataset_dir": "artifacts/generated_data/dataset_256strings",
+  "batch_size": 32,
+  "epochs": 60,
+  "learning_rate": 0.0003,
+  "weight_decay": 0.01,
+  "num_workers": 0,
+  "model_dir": "artifacts/models/strings256_grid32_soft",
+  "log_interval": 100,
+  "seed": 42,
+  "soft_target_weight": 0.7,
+  "soft_target_sigma": 1.0,
+  "shard_cache_size": 16
+}

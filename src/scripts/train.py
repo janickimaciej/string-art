@@ -61,6 +61,17 @@ def parse_args() -> argparse.Namespace:
     )
 
     parser.add_argument(
+        "--epochs",
+        type=int,
+        default=None,
+        help=(
+            "Override the epoch limit in TrainingConfig. To train a "
+            "finished run for longer, pass --checkpoint <model_dir>/last.pt "
+            "together with a larger --epochs; training continues from the "
+            "saved epoch."
+        ),
+    )
+    parser.add_argument(
         "--device",
         type=str,
         default="auto",
@@ -144,6 +155,10 @@ def main() -> None:
         str(args.training_config)
     )
 
+    if args.epochs is not None:
+        training_config.epochs = args.epochs
+        assert training_config.epochs > 0
+
     dataset_dir = (
         args.dataset_dir
         if args.dataset_dir is not None
@@ -166,12 +181,14 @@ def main() -> None:
         dataset_dir=dataset_dir,
         split="train",
         model_config=model_config,
+        shard_cache_size=training_config.shard_cache_size,
     )
 
     validation_dataset = DatasetLoader(
         dataset_dir=dataset_dir,
         split="validation",
         model_config=model_config,
+        shard_cache_size=training_config.shard_cache_size,
     )
 
     if len(train_dataset) == 0:
@@ -214,6 +231,9 @@ def main() -> None:
 
     if args.checkpoint is not None:
         trainer.load_checkpoint(args.checkpoint)
+        # Continue with a shuffle order that differs from the first
+        # epochs of the original run.
+        set_seed(training_config.seed + trainer.epoch)
 
     trainer.train(
         train_loader=train_loader,

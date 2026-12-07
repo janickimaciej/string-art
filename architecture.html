@@ -92,7 +92,7 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
 <div class="grid">
   <div class="card"><h4><span class="tag t-blue">Input</span>A grayscale image</h4><p>512 × 512, intensity 0 = white and 1 = fully dark. Anything darker is a place where strings overlap.</p></div>
   <div class="card"><h4><span class="tag t-green">Output</span>A sorted list of strings</h4><p>Each string is two endpoint tokens. A pin has two attachment sides, so there are 512 endpoint tokens. The sequence ends with an EOS token, which also fixes the string count.</p></div>
-  <div class="card"><h4><span class="tag t-violet">Model</span>CNN + Transformer encoder, GPT-2 decoder</h4><p>The image becomes 256 feature tokens. An autoregressive decoder reads them through cross-attention and emits endpoints one at a time.</p></div>
+  <div class="card"><h4><span class="tag t-violet">Model</span>CNN + Transformer encoder, GPT-2 decoder</h4><p>The image becomes 1024 feature tokens (32 × 32 grid). An autoregressive decoder reads them through cross-attention and emits endpoints one at a time.</p></div>
   <div class="card"><h4><span class="tag t-amber">Training data</span>Fully synthetic, generated offline</h4><p>Random string sets are drawn, rendered to images, and written to disk. Training only ever reads those saved pairs. The labels are exact because the image was rendered from them.</p></div>
 </div>
 <p>Two design rules shape everything else:</p>
@@ -142,7 +142,7 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
   <rect x="338" y="246" width="116" height="44" rx="8" class="bx"/><text x="396" y="272" class="c">Dataset loader</text>
   <rect x="484" y="246" width="100" height="44" rx="8" class="bx"/><text x="534" y="272" class="c">Collator</text>
   <rect x="614" y="246" width="150" height="44" rx="8" class="vi"/><text x="689" y="266" class="c b">Encoder–decoder</text><text x="689" y="282" class="c sm">teacher forcing</text>
-  <rect x="794" y="246" width="100" height="44" rx="8" class="bx"/><text x="844" y="266" class="c">Cross-entropy</text><text x="844" y="282" class="c sm">+ AdamW</text>
+  <rect x="794" y="246" width="100" height="44" rx="8" class="bx"/><text x="844" y="266" class="c">Cross-entropy</text><text x="844" y="282" class="c sm">soft targets + AdamW</text>
   <path d="M924 240 h86 a14 14 0 0 1 14 14 v28 a14 14 0 0 1 -14 14 h-86 a14 14 0 0 1 -14 -14 v-28 a14 14 0 0 1 14 -14z" class="gr"/>
   <text x="967" y="264" class="c b">Checkpoints</text><text x="967" y="280" class="c sm">best / last</text>
   <path class="ar" marker-end="url(#a1)" d="M308 268h28"/><path class="ar" marker-end="url(#a1)" d="M454 268h28"/><path class="ar" marker-end="url(#a1)" d="M584 268h28"/><path class="ar" marker-end="url(#a1)" d="M764 268h28"/><path class="ar" marker-end="url(#a1)" d="M894 268h14"/>
@@ -159,13 +159,13 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
   <text x="564" y="408" class="c sm">loads trained weights from a checkpoint</text>
 
   <!-- lane 4 : evaluate -->
-  <text x="14" y="460" class="b">D · Evaluate</text><text x="14" y="476" class="sm">planned — see §10</text>
-  <rect x="190" y="442" width="132" height="44" rx="8" class="bx dash"/><text x="256" y="462" class="c">Test split</text><text x="256" y="478" class="c sm">+ checkpoint</text>
-  <rect x="352" y="442" width="132" height="44" rx="8" class="bx dash"/><text x="418" y="468" class="c">Generate</text>
-  <rect x="514" y="442" width="132" height="44" rx="8" class="bx dash"/><text x="580" y="468" class="c">Decode strings</text>
-  <rect x="676" y="442" width="132" height="44" rx="8" class="bx dash"/><text x="742" y="468" class="c">Rasterize</text>
-  <rect x="838" y="442" width="172" height="44" rx="8" class="bx dash"/><text x="924" y="462" class="c">Compare with target</text><text x="924" y="478" class="c sm">token acc · image error</text>
-  <path class="ar dash" marker-end="url(#a1)" d="M322 464h28"/><path class="ar dash" marker-end="url(#a1)" d="M484 464h28"/><path class="ar dash" marker-end="url(#a1)" d="M646 464h28"/><path class="ar dash" marker-end="url(#a1)" d="M808 464h28"/>
+  <text x="14" y="460" class="b">D · Evaluate</text><text x="14" y="476" class="sm">scripts/evaluate</text>
+  <rect x="190" y="442" width="132" height="44" rx="8" class="bx"/><text x="256" y="462" class="c">Test split</text><text x="256" y="478" class="c sm">+ checkpoint</text>
+  <rect x="352" y="442" width="132" height="44" rx="8" class="bx"/><text x="418" y="468" class="c">Generate</text>
+  <rect x="514" y="442" width="132" height="44" rx="8" class="bx"/><text x="580" y="468" class="c">Decode strings</text>
+  <rect x="676" y="442" width="132" height="44" rx="8" class="bx"/><text x="742" y="468" class="c">Rasterize</text>
+  <rect x="838" y="442" width="172" height="44" rx="8" class="bx"/><text x="924" y="462" class="c">Compare with target</text><text x="924" y="478" class="c sm">token acc · image error</text>
+  <path class="ar" marker-end="url(#a1)" d="M322 464h28"/><path class="ar" marker-end="url(#a1)" d="M484 464h28"/><path class="ar" marker-end="url(#a1)" d="M646 464h28"/><path class="ar" marker-end="url(#a1)" d="M808 464h28"/>
 
   <!-- lane separators -->
   <path class="lane" d="M10 214H1030M10 314H1030M10 414H1030"/>
@@ -178,7 +178,7 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
   <path class="arA" marker-end="url(#a2)" d="M893 212 V222 H243 V240" style="display:none"/>
   <text x="520" y="560" class="c sm">Hand-offs between stages happen only through files: dataset directory → checkpoint → predictions.</text>
   <text x="520" y="578" class="c sm">Orange dashed arrows: the stage consults the shared kernel (token ids, geometry, rendering settings).</text>
-  <text x="520" y="610" class="c sm">Dashed outlines = pipeline specified in the design but not yet implemented.</text>
+  <text x="520" y="610" class="c sm">All four pipelines are implemented.</text>
 </svg>
 <figcaption>Figure 1 — Four pipelines over a shared kernel. Green cylinders are persisted artifacts; amber boxes are shared components; violet is the neural model.</figcaption>
 </figure>
@@ -574,13 +574,13 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
     <path class="ar" marker-end="url(#m1)" d="M142 184h8"/><path class="ar" marker-end="url(#m1)" d="M236 184h8"/><path class="ar" marker-end="url(#m1)" d="M330 184h8"/>
   </g>
   <text x="250" y="238" class="c sm">each block = convolution → group norm → GELU</text>
-  <rect x="58" y="250" width="180" height="42" rx="6" class="bx"/><text x="148" y="268" class="c md">Adaptive average pool</text><text x="148" y="284" class="c sm">→ fixed 16 × 16 grid</text>
-  <rect x="262" y="250" width="180" height="42" rx="6" class="bx"/><text x="352" y="268" class="c md">Flatten + linear</text><text x="352" y="284" class="c sm">256 positions × 256 dim</text>
+  <rect x="58" y="250" width="180" height="42" rx="6" class="bx"/><text x="148" y="268" class="c md">Adaptive average pool</text><text x="148" y="284" class="c sm">→ fixed 32 × 32 grid</text>
+  <rect x="262" y="250" width="180" height="42" rx="6" class="bx"/><text x="352" y="268" class="c md">Flatten + linear</text><text x="352" y="284" class="c sm">1024 positions × 256 dim</text>
   <path class="ar" marker-end="url(#m1)" d="M238 271h22"/>
   <path class="ar" marker-end="url(#m1)" d="M250 304V326"/>
 
   <rect x="110" y="328" width="280" height="56" rx="8" class="bl"/>
-  <text x="250" y="350" class="c b">+ learned spatial position embedding</text><text x="250" y="368" class="c sm">one vector per grid cell → image tokens [256 × 256]</text>
+  <text x="250" y="350" class="c b">+ learned spatial position embedding</text><text x="250" y="368" class="c sm">one vector per grid cell → image tokens [1024 × 256]</text>
   <path class="ar" marker-end="url(#m1)" d="M250 384V406"/>
 
   <rect x="40" y="408" width="420" height="150" rx="10" class="vi"/>
@@ -594,7 +594,7 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
   <path class="ar" marker-end="url(#m1)" d="M250 558V586"/>
 
   <rect x="90" y="588" width="320" height="64" rx="10" class="gr"/>
-  <text x="250" y="612" class="c b">Memory  [256 × 256]</text><text x="250" y="630" class="c sm">contextualised image tokens</text><text x="250" y="644" class="c sm">(read by every decoder layer)</text>
+  <text x="250" y="612" class="c b">Memory  [1024 × 256]</text><text x="250" y="630" class="c sm">contextualised image tokens</text><text x="250" y="644" class="c sm">(read by every decoder layer)</text>
 
   <!-- DECODER side -->
   <rect x="550" y="10" width="480" height="680" rx="14" fill="none" stroke="var(--green)" stroke-dasharray="5 5"/>
@@ -630,23 +630,23 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
   <path class="arA" marker-end="url(#m2)" d="M410 620 H520 V383 H638"/>
   <text x="500" y="612" class="sm" style="fill:var(--accent);text-anchor:end">memory</text>
 </svg>
-<figcaption>Figure 7 — Full network. The encoder produces a fixed 256-token memory from the image; the decoder consults it in every block via cross-attention while it writes the sequence one token at a time. Sizes shown are the defaults.</figcaption>
+<figcaption>Figure 7 — Full network. The encoder produces a fixed 1024-token memory from the image; the decoder consults it in every block via cross-attention while it writes the sequence one token at a time. Sizes shown are the defaults.</figcaption>
 </figure>
 
 <h3>7.1 The encoder, step by step</h3>
 <ol class="steps">
   <li><b>Validate and normalise.</b> The tokenizer checks the shape (one channel, configured size) and brings intensities into [0, 1], whether the input arrives as 8-bit or float.</li>
   <li><b>Convolutional feature extraction.</b> Four stride-2 convolution blocks shrink 512 × 512 to 32 × 32 while growing channels from 1 to 256. This turns thin lines into local texture and direction features.</li>
-  <li><b>Fixed token grid.</b> An adaptive average pool reduces the map to 16 × 16 = 256 cells, so the number of image tokens is independent of intermediate sizes.</li>
+  <li><b>Fixed token grid.</b> An adaptive average pool reduces the map to a fixed grid, 32 × 32 = 1024 cells by default (a configuration option), so the number of image tokens is independent of intermediate sizes. At 512 px input the last convolution already yields 32 × 32, so the default pool is the identity; the earlier 16 × 16 grid (256 tokens) merged 2 × 2 cells and measurably hurt endpoint precision.</li>
   <li><b>Project and position.</b> Each cell’s 256-channel feature vector goes through a linear layer to the model width (256). A learned embedding per grid cell is then added, so the model knows where on the frame each token came from.</li>
-  <li><b>Global context.</b> Four Transformer encoder layers let all 256 tokens exchange information. Their output, the <i>memory</i>, is what the decoder reads. There are no pin-specific tokens, polar coordinates or multi-scale branches; the design is intentionally plain.</li>
+  <li><b>Global context.</b> Four Transformer encoder layers let all 1024 tokens exchange information. Their output, the <i>memory</i>, is what the decoder reads. There are no pin-specific tokens, polar coordinates or multi-scale branches; the design is intentionally plain.</li>
 </ol>
 
 <h3>7.2 The decoder, step by step</h3>
 <ol class="steps">
   <li><b>Embed tokens with structure.</b> Each input token embedding is added to a <i>string-index</i> embedding and an <i>endpoint-slot</i> embedding. Position is therefore expressed as “string #k, first/second endpoint” rather than a raw offset, which reflects how the sequence is organised. BOS and the first endpoint share structural slots and are distinguished by the token itself.</li>
   <li><b>Causal self-attention.</b> Each token attends to earlier tokens only, so the model can see which strings it already placed.</li>
-  <li><b>Cross-attention to the image.</b> The same tokens query the 256-token memory. This is where the model looks at the picture to decide what to write next. It is repeated in all four blocks.</li>
+  <li><b>Cross-attention to the image.</b> The same tokens query the 1024-token memory. This is where the model looks at the picture to decide what to write next. It is repeated in all four blocks.</li>
   <li><b>Feed-forward and output.</b> After the last block, a linear head produces a score for each of the 514 symbols.</li>
 </ol>
 <div class="note ok"><b>Why these position embeddings?</b> Positions in the target run up to 4000 tokens, but their meaning is periodic: the sequence is pairs. Splitting position into “which string” and “which end” gives the model an explicit handle on pairing, so that it can learn, for example, that the second endpoint of a string should be greater than the first.</div>
@@ -669,7 +669,7 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
 
   <rect x="250" y="58" width="170" height="64" rx="8" class="bx"/><text x="335" y="80" class="c b">Batch</text><text x="335" y="98" class="c sm">32 × (image, shifted</text><text x="335" y="112" class="c sm">tokens, labels, mask)</text>
   <rect x="450" y="58" width="170" height="64" rx="8" class="vi"/><text x="535" y="80" class="c b">Forward</text><text x="535" y="98" class="c sm">encoder → memory</text><text x="535" y="112" class="c sm">decoder → logits</text>
-  <rect x="650" y="58" width="160" height="64" rx="8" class="bx"/><text x="730" y="80" class="c b">Cross-entropy</text><text x="730" y="98" class="c sm">over valid target</text><text x="730" y="112" class="c sm">positions only</text>
+  <rect x="650" y="58" width="160" height="64" rx="8" class="bx"/><text x="730" y="80" class="c b">Soft-target CE</text><text x="730" y="98" class="c sm">over valid target</text><text x="730" y="112" class="c sm">positions only</text>
   <rect x="840" y="58" width="150" height="64" rx="8" class="bx"/><text x="915" y="80" class="c b">Update</text><text x="915" y="98" class="c sm">backprop · clip grad</text><text x="915" y="112" class="c sm">AdamW step</text>
   <path class="ar" marker-end="url(#t1)" d="M420 90h28"/><path class="ar" marker-end="url(#t1)" d="M620 90h28"/><path class="ar" marker-end="url(#t1)" d="M810 90h28"/>
   <path class="ar dash" marker-end="url(#t1)" d="M915 122 V150 H335 V124"/>
@@ -691,6 +691,7 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
 </figure>
 
 <h3>The loss</h3>
+<p>Each endpoint label can optionally be <em>soft</em>: instead of one-hot, the target puts part of its mass on neighbouring pins, using a Gaussian a pin wide over the circular distance between attachment points (default 70% soft, 30% one-hot). A prediction one pin off then costs less than one on the opposite side of the frame. BOS and EOS stay one-hot, so stopping is never blurred. Validation and checkpoint selection always use plain cross-entropy, so runs stay comparable.</p>
 <p>The objective is next-token cross-entropy averaged over valid target positions. A target position is valid if it is not padding, and every valid position, endpoint tokens and the final EOS alike, counts equally. EOS is therefore learned as an ordinary prediction: the model must decide, from the image, that no more strings are needed. Image-space error is <em>not</em> part of the loss; it can only be measured after generating and rendering, because many different string sets give nearly the same picture.</p>
 </section>
 
@@ -706,7 +707,7 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
   <!-- top row -->
   <rect x="10" y="20" width="150" height="74" rx="8" class="gr"/><text x="85" y="44" class="c b">Image file</text><text x="85" y="62" class="c sm">any size / format</text>
   <rect x="190" y="20" width="190" height="74" rx="8" class="bx"/><text x="285" y="42" class="c b">Preprocess</text><text x="285" y="60" class="c sm">grayscale · resize to 512²</text><text x="285" y="76" class="c sm">invert: dark ink → 1.0</text>
-  <rect x="410" y="20" width="170" height="74" rx="8" class="vi"/><text x="495" y="42" class="c b">Encode once</text><text x="495" y="60" class="c sm">CNN + Transformer →</text><text x="495" y="76" class="c sm">memory [256 × 256]</text>
+  <rect x="410" y="20" width="170" height="74" rx="8" class="vi"/><text x="495" y="42" class="c b">Encode once</text><text x="495" y="60" class="c sm">CNN + Transformer →</text><text x="495" y="76" class="c sm">memory [1024 × 256]</text>
   <rect x="610" y="20" width="230" height="74" rx="8" class="vi"/><text x="725" y="42" class="c b">Generate tokens</text><text x="725" y="60" class="c sm">step-by-step loop (below)</text><text x="725" y="76" class="c sm">starts at BOS, ends at EOS</text>
   <rect x="870" y="20" width="160" height="74" rx="8" class="bx"/><text x="950" y="42" class="c b">Decode strings</text><text x="950" y="60" class="c sm">strict validation, sorted</text><text x="950" y="76" class="c sm">list of (a, b) pairs</text>
   <path class="ar" marker-end="url(#i1)" d="M160 57h28"/><path class="ar" marker-end="url(#i1)" d="M380 57h28"/><path class="ar" marker-end="url(#i1)" d="M580 57h28"/><path class="ar" marker-end="url(#i1)" d="M840 57h28"/>
@@ -752,13 +753,14 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
 <!-- ============ 10 ============ -->
 <section id="eval">
 <h2><span class="n">10</span>Stage D — Evaluation</h2>
-<p class="lead">The design separates <em>sequence accuracy</em> from <em>image quality</em>, because many different string sets render to nearly the same picture.</p>
+<p class="lead">Many different string sets render to nearly the same picture, and a string one pin off its target is almost as good as a hit. So the evaluator reports tolerance-based string matching and blurred image error alongside exact accuracy, and never uses them as a loss.</p>
 <div class="grid">
-  <div class="card"><h4><span class="tag t-blue">Sequence-level</span>Did it copy the label?</h4><p>Teacher-forced token loss and token accuracy, and exact match of whole strings. These measure fidelity to the one sampled configuration that generated the image.</p></div>
-  <div class="card"><h4><span class="tag t-green">Image-level</span>Does it look right?</h4><p>Generate tokens from the test image, decode to strings, render with the same rasterizer, and compute mean squared error against the target. This is the metric that matters visually and it is never used as a loss.</p></div>
-  <div class="card"><h4><span class="tag t-amber">Behavioural</span>Does it stop sensibly?</h4><p>Generated string count versus truth and how often generation ends by EOS rather than hitting the limit.</p></div>
+  <div class="card"><h4><span class="tag t-blue">Token-level</span>Teacher-forced</h4><p>Next-token loss and accuracy on the saved split, with the true prefix fed to the decoder.</p></div>
+  <div class="card"><h4><span class="tag t-green">String-level</span>Within k pins</h4><p>The model generates from the image alone. Each predicted string is paired one-to-one with a target string (closest first) if both endpoints are at most k pins away, ignoring sides. Reported as recall (of target strings) and precision (of predicted strings) for k = 0, 1, 2, 4, plus exact pin-and-side accuracy.</p></div>
+  <div class="card"><h4><span class="tag t-violet">Image-level</span>Blurred MSE</h4><p>Predicted strings are rendered with the dataset rasterizer. Both images are Gaussian-blurred before the MSE, so a near miss costs little but a missing string still does. Reported with the all-white baseline and their ratio (below 1 beats predicting nothing).</p></div>
+  <div class="card"><h4><span class="tag t-amber">Behavioural</span>Stopping and validity</h4><p>Generated versus target string count, the rate of generations ending in EOS, and the rate that cannot be decoded.</p></div>
 </div>
-<div class="note"><b>Implementation status.</b> The evaluator exists as an interface (inputs: model, tokenizer, rasterizer, a data loader; outputs: a dictionary of metrics) but has no concrete implementation yet, and there is no evaluation script. Training currently tracks only training and validation loss. See §12.</div>
+<div class="note ok"><b>Implementation.</b> A concrete evaluator and <code>scripts/evaluate</code> run these metrics on the validation or test split of a saved dataset with a checkpoint. Generation is the slow part, so the script evaluates the first 200 examples by default.</div>
 </section>
 
 <!-- ============ 11 ============ -->
@@ -776,12 +778,12 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
     <rect x="110" y="26" width="170" height="44" rx="8" class="rd"/><text x="195" y="53" class="c md b">scripts/generate_data</text>
     <rect x="300" y="26" width="170" height="44" rx="8" class="rd"/><text x="385" y="53" class="c md b">scripts/train</text>
     <rect x="490" y="26" width="170" height="44" rx="8" class="rd"/><text x="575" y="53" class="c md b">scripts/infer</text>
-    <rect x="680" y="26" width="170" height="44" rx="8" class="rd dash"/><text x="765" y="53" class="c md b">scripts/evaluate (n/a)</text>
+    <rect x="680" y="26" width="170" height="44" rx="8" class="rd"/><text x="765" y="53" class="c md b">scripts/evaluate</text>
 
     <rect x="110" y="136" width="170" height="52" rx="8" class="bx"/><text x="195" y="158" class="c md b">data/synthetic_dataset</text><text x="195" y="174" class="c sm">offline writer</text>
     <rect x="300" y="136" width="170" height="52" rx="8" class="bx"/><text x="385" y="158" class="c md b">training/trainer</text><text x="385" y="174" class="c sm">loop · checkpoints</text>
     <rect x="490" y="136" width="170" height="52" rx="8" class="bx"/><text x="575" y="158" class="c md b">inference/inference</text><text x="575" y="174" class="c sm">checkpoint → strings</text>
-    <rect x="680" y="136" width="170" height="52" rx="8" class="bx dash"/><text x="765" y="158" class="c md b">evaluation/evaluator</text><text x="765" y="174" class="c sm">interface only</text>
+    <rect x="680" y="136" width="170" height="52" rx="8" class="bx"/><text x="765" y="158" class="c md b">evaluation/evaluator</text><text x="765" y="174" class="c sm">metrics · matching</text>
 
     <rect x="110" y="246" width="110" height="52" rx="8" class="bx"/><text x="165" y="268" class="c md b">data/</text><text x="165" y="284" class="c sm">string generator</text>
     <rect x="232" y="246" width="110" height="52" rx="8" class="bx"/><text x="287" y="268" class="c md b">data/</text><text x="287" y="284" class="c sm">loader · collator</text>
@@ -833,16 +835,18 @@ svg .lane{fill:none;stroke:var(--line);stroke-dasharray:2 5}
   <tr><td>Model</td><td><span class="tag t-green">done</span>CNN tokenizer, Transformer encoder, GPT-2 decoder with cross-attention and structural position embeddings, cached generation with validity mask.</td></tr>
   <tr><td>Training</td><td><span class="tag t-green">done</span>Teacher-forced loop, AdamW, plateau scheduler, gradient clipping, best/last checkpoints, resume.</td></tr>
   <tr><td>Inference</td><td><span class="tag t-green">done</span>File or tensor input, constrained generation, strict decoding, optional rendered preview.</td></tr>
-  <tr><td>Evaluation</td><td><span class="tag t-amber">partial</span>Only an interface. No reconstruction MSE, token or exact-pair accuracy, string-count or EOS-rate reporting, and no evaluation entry point yet.</td></tr>
-  <tr><td>Loss module</td><td><span class="tag t-amber">inline</span>The spec lists a separate loss module; cross-entropy is computed directly in the trainer instead.</td></tr>
-  <tr><td>Training metrics</td><td><span class="tag t-amber">minimal</span>Train and validation loss only; accuracy and image error are not tracked during training.</td></tr>
+  <tr><td>Evaluation</td><td><span class="tag t-green">done</span>Concrete evaluator plus <code>scripts/evaluate</code>: token loss and accuracy, tolerance-based string matching, blurred image error, string count and EOS rate.</td></tr>
+  <tr><td>Loss module</td><td><span class="tag t-green">done</span>A loss module provides cross-entropy with optional pin-aware soft targets (configured in the training config).</td></tr>
+  <tr><td>Training metrics</td><td><span class="tag t-amber">minimal</span>Train and validation (hard cross-entropy) loss only; string matching and image error are measured afterwards with the evaluate script, not during training.</td></tr>
 </table>
 
 <h3>Properties worth knowing</h3>
 <ul>
   <li><b>The rasterizer needs a GPU.</b> It is implemented as a parallel GPU kernel and refuses to start without CUDA. Dataset generation and image previews therefore require a GPU, while training itself does not rasterize.</li>
+  <li><b>Dataset shard cache.</b> The loader keeps a few shards in memory. With shuffled training this must cover all training shards (a training-config option) or shards are re-decompressed constantly.</li>
+  <li><b>Slow generation.</b> The validity mask is built per sequence in a Python loop, which dominates evaluation time.</li>
   <li><b>Fixed image resolution.</b> The pins, the CNN and the position embeddings all assume 512 × 512; other sizes are rejected rather than resized inside the model.</li>
-  <li><b>Long sequences.</b> With ~1000 strings per image, targets are ~2000 tokens, up to 4002. Memory and decoding time are dominated by the decoder’s self-attention and the step-by-step generation loop, not by the image side, which is a constant 256 tokens.</li>
+  <li><b>Long sequences.</b> With ~1000 strings per image, targets are ~2000 tokens, up to 4002. Memory and decoding time are dominated by the decoder’s self-attention and the step-by-step generation loop, not by the image side, which is a constant 1024 tokens.</li>
   <li><b>Grammar is enforced in two places.</b> The tokenizer rejects non-canonical sequences when decoding, and the generation mask prevents them from being produced. The two must stay in sync.</li>
   <li><b>Ambiguity of the task.</b> Different string sets can render to almost identical images, yet the training target is one specific set. Sequence accuracy will therefore understate quality, which is why image-space evaluation is a separate design item.</li>
   <li><b>Constraint-mask cost.</b> The mask is computed per sequence in a loop on each step, which is simple and correct but is a likely hotspot for long generations.</li>

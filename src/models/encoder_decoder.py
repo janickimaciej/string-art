@@ -85,9 +85,15 @@ class EncoderDecoder(IEncoderDecoder):
         config: ModelConfig,
         *,
         feature_channels: tuple[int, ...] = (32, 64, 128, 256),
-        token_grid_size: tuple[int, int] = (16, 16),
+        token_grid_size: tuple[int, int] | None = None,
     ) -> None:
         super().__init__(config)
+
+        if token_grid_size is None:
+            token_grid_size = (
+                config.token_grid_size,
+                config.token_grid_size,
+            )
 
         self.image_tokenizer = ImageTokenizer(
             config,

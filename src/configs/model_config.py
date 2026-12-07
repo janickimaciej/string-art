@@ -22,6 +22,10 @@ class ModelConfig:
     # Maximum number of strings
     max_strings: int = 2000
 
+    # Image tokens: the CNN feature map is pooled to a
+    # token_grid_size x token_grid_size grid (one image token per cell).
+    token_grid_size: int = 32
+
     # Transformer
     hidden_dim: int = 256
     num_heads: int = 8
@@ -50,6 +54,7 @@ class ModelConfig:
         assert self.hidden_dim % self.num_heads == 0
         assert self.max_positions >= 4
         assert self.max_strings >= 1
+        assert self.token_grid_size >= 1
         assert self.supersampling_factor >= 1
         assert self.frame_radius > 0
         assert self.pin_diameter > 0
