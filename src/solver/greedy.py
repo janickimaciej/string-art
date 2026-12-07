@@ -10,6 +10,7 @@ def greedy_strings(
     targets: torch.Tensor,
     num_strings: int,
     trace_every: int = 0,
+    min_gain: float = 0.0,
 ):
     """
     Greedily add the chord that most reduces the squared error.
@@ -18,6 +19,9 @@ def greedy_strings(
         A: CSR chord matrix [C, P] (see chord_matrix.py).
         targets: darkness images [B, P] in [0, 1] (flattened).
         num_strings: maximum strings per image.
+        min_gain: a chord is only added if it reduces the squared error
+            (summed over pixels) by more than this; it plays the role of
+            a per-string cost, so dark images end up with more strings.
 
     Returns:
         chosen [B, K] int64 chord indices in selection order (-1 where
@@ -50,7 +54,7 @@ def greedy_strings(
         gain = 2.0 * torch.sparse.mm(A, residual.T).T - sqnorm[None]
         gain.masked_fill_(used, float("-inf"))
         best_gain, best = gain.max(dim=1)
-        active &= best_gain > 0
+        active &= best_gain > min_gain
         if not active.any():
             break
 
