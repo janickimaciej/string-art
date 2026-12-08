@@ -55,7 +55,8 @@ if a.init_checkpoint:
     model.load_state_dict(init["model"])
     if init.get("stage") == 1 and a.stage == 2:
         # undo the logit inflation caused by the stage 1 positive weight
-        model.global_bias.data -= math.log(init["head_config"]["pos_weight"])
+        bias = model.global_bias if hasattr(model, "global_bias") else model.mlp[2].bias
+        bias.data -= math.log(init["head_config"]["pos_weight"])
 SHIFT = math.log(cfg.pos_weight) if a.stage == 1 else 0.0
 if a.resume:
     ck = torch.load(a.resume)
