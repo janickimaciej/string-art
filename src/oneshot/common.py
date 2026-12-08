@@ -66,3 +66,34 @@ def save_checkpoint(path: Path, model, optimizer, epoch, best, history, model_co
         },
         path,
     )
+
+
+@torch.no_grad()
+def choose_k_per_image(logits, images, renderer, cfg, mask, k_grid=None, batch_size=8):
+    """
+    Pick, for every image, how many top-scored chords to use.
+
+    Renders the top-K chords for each K in k_grid and keeps the K with the
+    lowest objective (blurred squared error + string_cost * K). Only the
+    input image is needed, not any solver output.
+
+    logits [N, C], images [N, 1, H, W] -> K [N] (int64).
+    """
+    if k_grid is None:
+        k_grid = list(range(500, 6001, 250))
+    N = logits.shape[0]
+    best_obj = torch.full((N,), float("inf"), device=logits.device)
+    best_k = torch.zeros(N, dtype=torch.long, device=logits.device)
+    for i in range(0, N, batch_size):
+        lg = logits[i : i + batch_size]
+        x = images[i : i + batch_size]
+        order = lg.argsort(dim=1, descending=True)
+        rank = torch.empty_like(order)
+        rank.scatter_(1, order, torch.arange(lg.shape[1], device=lg.device).expand(len(lg), -1))
+        for k in k_grid:
+            render = renderer.render((rank < k).float()).view_as(x)
+            obj = blurred_sse(render, x, mask, cfg.blur_sigmas) + cfg.string_cost * k
+            better = obj < best_obj[i : i + len(lg)]
+            best_obj[i : i + len(lg)] = torch.where(better, obj, best_obj[i : i + len(lg)])
+            best_k[i : i + len(lg)] = torch.where(better, torch.tensor(k, device=lg.device), best_k[i : i + len(lg)])
+    return best_k

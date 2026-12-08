@@ -12,7 +12,7 @@ import torch
 from configs.model_config import ModelConfig
 from configs.oneshot_config import OneShotConfig
 from models.oneshot import OneShotModel
-from oneshot.common import blur, blurred_sse, hard_select
+from oneshot.common import blur, blurred_sse, choose_k_per_image, hard_select
 from oneshot.data import as_float, disc_mask, load_image_dir
 from solver.chord_matrix import load_chord_matrix
 from solver.greedy import greedy_strings
@@ -43,7 +43,11 @@ with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=cfg.a
     logits = torch.cat([model(x[i:i + 8]).float() for i in range(0, len(x), 8)])
 if ck.get("stage") == 1:
     logits = logits - torch.log(torch.tensor(cfg.pos_weight))
-w = hard_select(logits, a.threshold, max_strings=a.max_strings)
+w_thr = hard_select(logits, a.threshold, max_strings=a.max_strings)
+pred_thr = renderer.render(w_thr).view_as(x)
+# calibrated count: best K per image, chosen with the input image only
+k_cal = choose_k_per_image(logits, x, renderer, cfg, mask)
+w = hard_select(logits, top_k=k_cal)
 pred = renderer.render(w).view_as(x)
 chosen, gcanvas, _ = greedy_strings(A, x.flatten(1), a.max_strings, min_gain=a.min_gain if a.min_gain is not None else cfg.string_cost)
 gn = (chosen >= 0).sum(1)
@@ -59,21 +63,23 @@ def obj(r, n):
     return (blurred_sse(r, x, mask, cfg.blur_sigmas) + cfg.string_cost * n).cpu()
 
 res = {
+    "oneshot_threshold": {"ratio": ratio(pred_thr).tolist(), "strings": w_thr.sum(1).tolist()},
     "oneshot": {"ratio": ratio(pred).tolist(), "strings": w.sum(1).tolist(), "objective": obj(pred, w.sum(1)).tolist()},
     "oneshot_oracle_k": {"ratio": ratio(pred_k).tolist(), "strings": gn.tolist()},
     "greedy": {"ratio": ratio(gren).tolist(), "strings": gn.tolist(), "objective": obj(gren, gn.float()).tolist()},
 }
 mean = lambda v: sum(v) / len(v)
-print("image  | one-shot ratio (strings) | one-shot @greedy-K ratio | greedy ratio (strings)")
+print("image  | one-shot calibrated ratio (strings) | one-shot @greedy-K ratio | greedy ratio (strings)")
 for i in range(len(x)):
     print(f"{i:5d}  | {res['oneshot']['ratio'][i]:.4f} ({int(res['oneshot']['strings'][i])}) | "
           f"{res['oneshot_oracle_k']['ratio'][i]:.4f} | {res['greedy']['ratio'][i]:.4f} ({int(gn[i])})")
 print("mean   | %.4f | %.4f | %.4f" % tuple(mean(res[k]["ratio"]) for k in ("oneshot", "oneshot_oracle_k", "greedy")))
+print("threshold %.2f (no calibration): ratio %.4f, strings %.0f" % (a.threshold, mean(res["oneshot_threshold"]["ratio"]), mean(res["oneshot_threshold"]["strings"])))
 a.output.with_suffix(".json").write_text(json.dumps(res, indent=1))
 
 n = len(x)
 fig, ax = plt.subplots(n, 4, figsize=(12, 3 * n))
 for r in range(n):
-    for c, (im, t) in enumerate(((x[r], "target"), (pred[r], f"one-shot, threshold ({int(w[r].sum())} strings)"), (pred_k[r], f"one-shot, top-{int(gn[r])}"), (gren[r], f"greedy ({int(gn[r])} strings)"))):
+    for c, (im, t) in enumerate(((x[r], "target"), (pred[r], f"one-shot, calibrated K ({int(w[r].sum())} strings)"), (pred_k[r], f"one-shot, top-{int(gn[r])}"), (gren[r], f"greedy ({int(gn[r])} strings)"))):
         ax[r, c].imshow(1 - im[0].cpu(), cmap="gray", vmin=0, vmax=1); ax[r, c].set_title(t, fontsize=9); ax[r, c].axis("off")
 plt.tight_layout(); plt.savefig(a.output, dpi=60)
