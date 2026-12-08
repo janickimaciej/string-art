@@ -7,7 +7,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 import torch
 
-from oneshot.data import augment, disc_mask, load_image_dir
+from oneshot.data import as_float, augment, disc_mask, load_image_dir
 from solver.chord_matrix import load_chord_matrix
 from solver.greedy import greedy_strings
 
@@ -43,7 +43,7 @@ for s in range(num_shards):
     for i in range(0, n, a.batch_size):
         b = min(a.batch_size, n - i)
         idx = torch.randint(len(sources), (b,), device=dev, generator=gen)
-        x = sources[idx] * mask if a.no_augment else augment(sources[idx], gen)
+        x = as_float(sources[idx]) * mask if a.no_augment else augment(as_float(sources[idx]), gen)
         u8 = (x * a.target_scale * 255).round().clamp(0, 255).to(torch.uint8)
         chosen, _, _ = greedy_strings(A, (u8.float() / 255).reshape(b, -1), a.max_strings, min_gain=a.min_gain)
         for row in range(b):

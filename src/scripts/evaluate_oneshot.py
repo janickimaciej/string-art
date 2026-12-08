@@ -13,7 +13,7 @@ from configs.model_config import ModelConfig
 from configs.oneshot_config import OneShotConfig
 from models.oneshot import OneShotModel
 from oneshot.common import blur, blurred_sse, hard_select
-from oneshot.data import disc_mask, load_image_dir
+from oneshot.data import as_float, disc_mask, load_image_dir
 from solver.chord_matrix import load_chord_matrix
 from solver.greedy import greedy_strings
 from solver.render import ChordRenderer
@@ -37,7 +37,7 @@ model = OneShotModel(mc, cfg).to(dev); model.load_state_dict(ck["model"]); model
 A, _ = load_chord_matrix(a.chord_matrix); renderer = ChordRenderer(A)
 mask = disc_mask(512, dev)[None, None]
 scale = a.target_scale if a.target_scale is not None else cfg.target_scale
-x = (load_image_dir(a.image_dir)[: a.num_images].to(dev) * mask[0])[:, None] * scale
+x = (as_float(load_image_dir(a.image_dir)[: a.num_images].to(dev)) * mask[0])[:, None] * scale
 
 with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=cfg.amp):
     logits = torch.cat([model(x[i:i + 8]).float() for i in range(0, len(x), 8)])
@@ -72,8 +72,8 @@ print("mean   | %.4f | %.4f | %.4f" % tuple(mean(res[k]["ratio"]) for k in ("one
 a.output.with_suffix(".json").write_text(json.dumps(res, indent=1))
 
 n = len(x)
-fig, ax = plt.subplots(n, 3, figsize=(9, 3 * n))
+fig, ax = plt.subplots(n, 4, figsize=(12, 3 * n))
 for r in range(n):
-    for c, (im, t) in enumerate(((x[r], "target"), (pred[r], f"one-shot ({int(w[r].sum())} strings)"), (gren[r], f"greedy ({int(gn[r])} strings)"))):
+    for c, (im, t) in enumerate(((x[r], "target"), (pred[r], f"one-shot, threshold ({int(w[r].sum())} strings)"), (pred_k[r], f"one-shot, top-{int(gn[r])}"), (gren[r], f"greedy ({int(gn[r])} strings)"))):
         ax[r, c].imshow(1 - im[0].cpu(), cmap="gray", vmin=0, vmax=1); ax[r, c].set_title(t, fontsize=9); ax[r, c].axis("off")
 plt.tight_layout(); plt.savefig(a.output, dpi=60)

@@ -12,7 +12,7 @@ from configs.model_config import ModelConfig
 from configs.oneshot_config import OneShotConfig
 from models.oneshot import OneShotModel
 from oneshot.common import blurred_sse, save_checkpoint
-from oneshot.data import LabelShards, augment, disc_mask, load_image_dir
+from oneshot.data import LabelShards, as_float, augment, disc_mask, load_image_dir
 from oneshot.evaluation import evaluate_images
 from solver.chord_matrix import load_chord_matrix
 from solver.render import ChordRenderer
@@ -46,7 +46,8 @@ model = OneShotModel(mc, cfg).to(dev)
 C = model.num_chords
 mask = disc_mask(mc.image_height, dev)[None, None]
 opt = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)
-sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=cfg.epochs)
+# closed-form cosine, so resuming with a different --epochs restarts from the right lr
+sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda e: 0.5 * (1 + math.cos(math.pi * min(e, cfg.epochs) / cfg.epochs)))
 
 start_epoch, best, history = 0, float("inf"), []
 if a.init_checkpoint:
@@ -70,7 +71,7 @@ if a.stage == 1:
 else:
     assert a.image_dir is not None, "stage 2 needs --image-dir"
     sources = load_image_dir(a.image_dir).to(dev)
-    val_sources = (load_image_dir(a.val_image_dir).to(dev) if a.val_image_dir else sources) * mask[0]
+    val_sources = as_float(load_image_dir(a.val_image_dir).to(dev) if a.val_image_dir else sources[:64]) * mask[0]
 
 def label_loss(logits, target, counts):
     bce = F.binary_cross_entropy_with_logits(
@@ -100,7 +101,7 @@ def step_stage1(indices):
 
 def step_stage2(label_weight):
     idx = torch.randint(len(sources), (cfg.batch_size,), device=dev)
-    x = (augment(sources[idx]) * cfg.target_scale)[:, None]
+    x = (augment(as_float(sources[idx])) * cfg.target_scale)[:, None]
     logits = forward(x)
     w = torch.sigmoid(logits / cfg.temperature)
     hard = (logits > 0).float()

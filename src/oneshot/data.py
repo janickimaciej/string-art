@@ -21,7 +21,10 @@ def disc_mask(size: int = 512, device="cpu") -> torch.Tensor:
 
 
 def load_image_dir(path: Path, size: int = 512) -> torch.Tensor:
-    """Load every image as darkness in [0, 1] (1 = black), [N, size, size]."""
+    """Load every image as darkness (1 = black) stored as uint8 0..255, [N, size, size].
+
+    Use as_float() to get [0, 1] floats for a batch (keeps big sets small).
+    """
     files = sorted(f for f in Path(path).iterdir() if f.suffix.lower() in IMAGE_SUFFIXES)
     if not files:
         raise FileNotFoundError(f"no images in {path}")
@@ -32,8 +35,12 @@ def load_image_dir(path: Path, size: int = 512) -> torch.Tensor:
         s = min(w, h)
         im = im.crop(((w - s) // 2, (h - s) // 2, (w - s) // 2 + s, (h - s) // 2 + s))
         im = im.resize((size, size), Image.LANCZOS)
-        out.append(1.0 - torch.from_numpy(np.asarray(im, dtype=np.float32)) / 255.0)
+        out.append(255 - torch.from_numpy(np.asarray(im, dtype=np.uint8).copy()))
     return torch.stack(out)
+
+
+def as_float(u8: torch.Tensor) -> torch.Tensor:
+    return u8.float() / 255.0
 
 
 def augment(dark: torch.Tensor, generator: torch.Generator | None = None) -> torch.Tensor:
