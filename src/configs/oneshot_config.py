@@ -4,7 +4,15 @@ import json
 
 @dataclass
 class OneShotConfig:
-    # Head
+    # Model family: "bilinear" (pin-pair attention) or "matched" (pixel maps scored through the chord matrix)
+    model_type: str = "bilinear"
+
+    # Matched-filter model
+    mf_channels: int = 4          # per-pixel maps; chord score = sum of each map over the chord
+    mf_hidden: int = 16           # width of the per-chord MLP that combines the scores
+    mf_attn_layers: int = 2       # transformer layers at the 16x16 bottleneck
+
+    # Bilinear head
     head_layers: int = 2          # cross-attention layers for endpoint queries
     score_dim: int = 128          # dimension of the bilinear pair score
     initial_logit: float = -4.0   # starting bias: most chords are off

@@ -10,7 +10,7 @@ import torch.nn.functional as F
 
 from configs.model_config import ModelConfig
 from configs.oneshot_config import OneShotConfig
-from models.oneshot import OneShotModel
+from models.oneshot import build_oneshot_model
 from oneshot.common import blurred_sse, save_checkpoint
 from oneshot.data import LabelShards, as_float, augment, disc_mask, load_image_dir
 from oneshot.evaluation import evaluate_images
@@ -42,7 +42,7 @@ a.output_dir.mkdir(parents=True, exist_ok=True)
 
 A, _ = load_chord_matrix(a.chord_matrix)
 renderer = ChordRenderer(A)
-model = OneShotModel(mc, cfg).to(dev)
+model = build_oneshot_model(mc, cfg, renderer).to(dev)
 C = model.num_chords
 mask = disc_mask(mc.image_height, dev)[None, None]
 opt = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)

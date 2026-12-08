@@ -103,3 +103,16 @@ class OneShotModel(nn.Module):
             + self.global_bias
         )
         return logits
+
+
+def build_oneshot_model(config: ModelConfig, head: OneShotConfig, renderer=None) -> nn.Module:
+    """Create the model selected by head.model_type (matched needs the chord renderer)."""
+    if head.model_type == "bilinear":
+        return OneShotModel(config, head)
+    if head.model_type == "matched":
+        from models.matched_filter import MatchedFilterModel
+
+        model = MatchedFilterModel(config, head)
+        model.bind(renderer)
+        return model
+    raise ValueError(f"unknown model_type {head.model_type!r}")

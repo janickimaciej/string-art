@@ -9,7 +9,7 @@ import torch
 
 from configs.model_config import ModelConfig
 from configs.oneshot_config import OneShotConfig
-from models.oneshot import OneShotModel
+from models.oneshot import build_oneshot_model
 from oneshot.common import blur, blurred_sse, hard_select
 from oneshot.data import as_float, disc_mask, load_image_dir
 from solver.chord_matrix import load_chord_matrix
@@ -28,8 +28,8 @@ a = p.parse_args()
 dev = torch.device("cuda")
 ck = torch.load(a.checkpoint)
 mc, cfg = ModelConfig(**ck["model_config"]), OneShotConfig(**ck["head_config"])
-model = OneShotModel(mc, cfg).to(dev); model.load_state_dict(ck["model"]); model.eval()
 A, _ = load_chord_matrix(a.chord_matrix); R = ChordRenderer(A)
+model = build_oneshot_model(mc, cfg, R).to(dev); model.load_state_dict(ck["model"]); model.eval()
 mask = disc_mask(512, dev)[None, None]
 x = (as_float(load_image_dir(a.image_dir)[: a.num_images].to(dev)) * mask[0])[:, None]
 N = len(x)
