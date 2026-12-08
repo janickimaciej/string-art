@@ -1,0 +1,13 @@
+{
+  "enc_depth": 2,
+  "dec_depth": 2,
+  "max_chords": 300,
+  "batch_size": 4,
+  "warmup_steps": 2,
+  "epochs": 1,
+  "steps_per_epoch": 3,
+  "val_images": 4,
+  "beta_start": 0.5,
+  "rl_images": 2,
+  "rl_rollouts": 2
+}
