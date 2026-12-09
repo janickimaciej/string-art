@@ -29,6 +29,7 @@ def strip_greedy_steps(
     patience: int = 0,
     max_chords: int = 4000,
     below: torch.Tensor | None = None,
+    gains_out: torch.Tensor | None = None,
 ):
     """
     Advance `state` IN PLACE by up to `steps` emitted tokens.
@@ -37,6 +38,11 @@ def strip_greedy_steps(
     where the thread stopped and PAD (-1) afterwards / for done threads,
     below [B] the current count of consecutive below-threshold chords,
     to be passed back in when continuing).
+
+    gains_out, if given ([B, steps, num_pins] float, pre-filled with -inf),
+    receives the gain of every candidate next pin at every step taken from
+    an already-started thread (invalid moves stay -inf). Used to build
+    soft imitation targets.
     """
     ch = chords
     B = targets.shape[0]
@@ -73,6 +79,8 @@ def strip_greedy_steps(
             gain = 2.0 * ch.candidate_dots(cur, R) - ch.sqnorm[rows]
             invalid = state.used[b[:, None], rows] | (ar[None] == cur[:, None])
             gain.masked_fill_(invalid, float("-inf"))
+            if gains_out is not None:
+                gains_out[b, t] = gain
             best_gain, q = gain.max(1)
             low = best_gain <= min_gain
             below[b] = torch.where(low, below[b] + 1, torch.zeros_like(below[b]))

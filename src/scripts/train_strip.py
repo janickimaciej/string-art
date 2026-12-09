@@ -158,11 +158,30 @@ class Imitation:
             st.reset_rows(rows)
             self.below[rows] = 0
         tst = st.clone()
+        soft = cfg.soft_target_weight > 0
+        gains = (torch.full((cfg.batch_size, cfg.chunk_size, ch.num_pins), float("-inf"), device=dev)
+                 if soft else None)
         ttok, tbelow = strip_greedy_steps(ch, env.targets.flatten(1), tst, cfg.chunk_size,
-                                          cfg.teacher_min_gain, cfg.teacher_patience, cfg.max_chords, self.below)
+                                          cfg.teacher_min_gain, cfg.teacher_patience, cfg.max_chords, self.below,
+                                          gains_out=gains)
         lp, allowed, tgt = forward_chunk(env, st, ttok)
         live = tgt >= 0
         nll = -lp.gather(-1, tgt.clamp_min(0)[..., None])[..., 0]
+        if soft:
+            # soft target over pins where the teacher moved on to a pin; one-hot (EOS, first pin) elsewhere
+            moved = live & (tgt < ch.num_pins) & torch.isfinite(gains).any(-1)
+            q = torch.zeros_like(lp)
+            temp = torch.full(gains.shape[:-1] + (1,), cfg.soft_target_temperature, device=dev)
+            if cfg.soft_target_relative:
+                top = gains.topk(10, -1).values
+                gap = (top[..., :1] - top[..., 9:10]).nan_to_num(0.0, posinf=0.0, neginf=0.0)
+                temp = temp * gap.clamp_min(1e-3)
+            q[..., : ch.num_pins] = torch.softmax(gains / temp, -1).nan_to_num(0.0)
+            q = q * allowed
+            q = q / q.sum(-1, keepdim=True).clamp_min(1e-12)
+            soft_nll = -(q * lp.masked_fill(~allowed, 0.0)).sum(-1)
+            w = cfg.soft_target_weight
+            nll = torch.where(moved, (1 - w) * nll + w * soft_nll, nll)
         if cfg.label_smoothing > 0:
             smooth = -(lp.masked_fill(~allowed, 0).sum(-1) / allowed.sum(-1))
             nll = (1 - cfg.label_smoothing) * nll + cfg.label_smoothing * smooth

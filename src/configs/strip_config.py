@@ -54,6 +54,13 @@ class StripConfig:
     sample_model: bool = True       # model chunks executed during DAgger are sampled (else argmax)
     chunks_per_update: int = 1      # accumulate this many chunks per optimiser step
     label_smoothing: float = 0.0
+    # soft imitation targets: softmax(teacher gain / T) over the candidate pins,
+    # mixed with the teacher's one-hot choice: weight 1.0 = fully soft
+    soft_target_weight: float = 0.0
+    soft_target_temperature: float = 2.0
+    # if true, the temperature is soft_target_temperature * (best gain - 10th best gain) per step,
+    # so the target's sharpness does not drift as gains shrink along the thread
+    soft_target_relative: bool = True
 
     # ---- stage 2: REINFORCE on the image objective ----
     rl_images: int = 4              # distinct images per update
