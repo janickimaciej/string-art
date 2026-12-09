@@ -26,6 +26,14 @@ class StripConfig:
 
     # ---- environment / thread ----
     chunk_size: int = 64            # M: pins decoded per chunk between canvas refreshes
+    # line pooling: a small CNN maps (target, canvas, residual) to feature maps at 512/line_pool_factor px;
+    # every chord's features are summed along its footprint (pin chord matrix block-summed to that
+    # resolution) and added to the candidate pin logits through a per-candidate MLP (zero-initialised).
+    line_pool: bool = False
+    line_pool_factor: int = 4       # 512 / 4 = 128 px
+    line_pool_channels: int = 16
+    line_pool_hidden: int = 64
+    line_pool_dim: int = 32
     max_chords: int = 4000
     min_chords: int = 0             # EOS is masked before this many chords
     string_cost: float = 1.0        # lambda: cost of one chord in blurred-SSE units

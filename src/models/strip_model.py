@@ -17,6 +17,13 @@ of the pin angle (sin/cos k*theta, k=1..K); the pin logits get the same
 angular structure through a bilinear term with those features. Patch
 positions use Fourier features of the patch centre in the same (x, y)
 frame (cos theta, sin theta of a pin is its position on the unit circle).
+Optional line pooling (cfg.line_pool): a small CNN produces C feature maps at
+low resolution; their sums along every chord's footprint (the pin chord
+matrix block-summed to that resolution) give per-chord features computed
+once per chunk. At each step the features of the chords leaving the
+current pin go through an MLP into a score added to the pin logits:
+the decoder gets exact chord geometry without having to learn it.
+
 A "progress" embedding (chords so far / max_chords) is added to every
 decoder input so the model can decide when to stop.
 
@@ -102,6 +109,63 @@ class DecoderBlock(nn.Module):
         return x + self.mlp(self.ln3(x))
 
 
+class _SparseMM(torch.autograd.Function):
+    """Y = A @ X with a fixed sparse CSR A [C, Q] (and its transpose for the backward)."""
+
+    @staticmethod
+    def forward(ctx, X, A, At):
+        ctx.At = At
+        return torch.sparse.mm(A, X)
+
+    @staticmethod
+    def backward(ctx, G):
+        return torch.sparse.mm(ctx.At, G.contiguous()), None, None
+
+
+class LinePool(nn.Module):
+    """CNN features at low resolution, summed along every chord -> per-chord features [B, C_chords, 2c+1]."""
+
+    def __init__(self, cfg: StripConfig, in_channels: int):
+        super().__init__()
+        c, f = cfg.line_pool_channels, cfg.line_pool_factor
+        assert f in (2, 4, 8), "line_pool_factor must be 2, 4 or 8"
+        layers, ch_in = [], in_channels
+        for _ in range(int(math.log2(f))):
+            layers += [nn.Conv2d(ch_in, 32, 3, 2, 1), nn.GELU()]
+            ch_in = 32
+        layers += [nn.Conv2d(32, 32, 3, 1, 1), nn.GELU(), nn.Conv2d(32, 32, 3, 1, 1), nn.GELU(), nn.Conv2d(32, c, 1)]
+        self.cnn = nn.Sequential(*layers)
+        self.factor = f
+        self.A = self.At = None
+
+    def bind(self, chords: PinChords, image_size: int):
+        """Block-sum the pin chord matrix to the pooling resolution."""
+        f, A = self.factor, chords.A
+        g = image_size // f
+        rows = torch.repeat_interleave(torch.arange(chords.num_chords, device=A.device),
+                                       chords.crow[1:] - chords.crow[:-1])
+        col = chords.col.long()
+        blk = (col // image_size // f) * g + (col % image_size) // f
+        Ab = torch.sparse_coo_tensor(torch.stack([rows, blk]), chords.val.float(), (chords.num_chords, g * g)).coalesce()
+        self.A = Ab.to_sparse_csr()
+        self.At = Ab.t().coalesce().to_sparse_csr()
+        length = torch.zeros(chords.num_chords, device=A.device).index_add_(0, rows, chords.val.float())
+        self.register_buffer("length", length / length.mean(), persistent=False)   # relative chord length
+        self.mean_len = length.mean()
+
+    def forward(self, x):
+        """x [B, in, H, W] -> chord features [B, num_chords, 2c+1] (fp32)."""
+        assert self.A is not None, "call model.bind_chords(chords) first"
+        feat = self.cnn(x).float()                                     # [B, c, g, g]
+        B, c = feat.shape[:2]
+        with torch.autocast("cuda", enabled=False):
+            s = _SparseMM.apply(feat.flatten(2).reshape(B * c, -1).T.contiguous(), self.A, self.At)  # [C, B*c]
+        s = s.T.reshape(B, c, -1).transpose(1, 2) / self.mean_len   # sum along chord / mean length
+        L = self.length[None, :, None].expand(B, -1, 1)
+        mean = s / L.clamp_min(1e-2)            # a few neighbour-pin chords render empty
+        return torch.cat([mean, s, L], -1)
+
+
 class StripModel(nn.Module):
     def __init__(self, cfg: StripConfig, num_pins: int = 256, image_size: int = 512):
         super().__init__()
@@ -139,6 +203,17 @@ class StripModel(nn.Module):
         self.head = nn.Linear(D, num_pins + 1)              # pins + EOS
         self.head_ang = nn.Linear(D, 2 * K, bias=False)     # bilinear angular term for pin logits
 
+        # ---- optional line pooling ----
+        self.line_pool = None
+        if cfg.line_pool:
+            c, E = cfg.line_pool_channels, cfg.line_pool_dim
+            self.line_pool = LinePool(cfg, cfg.in_channels)
+            self.lp_mlp = nn.Sequential(nn.Linear(2 * c + 1, cfg.line_pool_hidden), nn.GELU(),
+                                        nn.Linear(cfg.line_pool_hidden, E))
+            self.lp_query = nn.Linear(D, E)        # state-dependent weighting of the chord embedding
+            self.lp_static = nn.Parameter(torch.zeros(E))
+            nn.init.zeros_(self.lp_query.weight); nn.init.zeros_(self.lp_query.bias)
+
         nn.init.normal_(self.pos_learned, std=0.02)
         nn.init.normal_(self.step_emb, std=0.02)
         nn.init.normal_(self.tok_emb.weight, std=0.02)
@@ -146,16 +221,37 @@ class StripModel(nn.Module):
             nn.init.zeros_(lin.weight)
         nn.init.zeros_(self.head.bias)
 
+    def bind_chords(self, chords: PinChords):
+        """Needed with line pooling: attach the chord geometry (and the pin -> chord row table)."""
+        self.table_safe = chords.table_safe
+        if self.line_pool is not None:
+            self.line_pool.bind(chords, self.image_size)
+        return self
+
     # ---------------- encoder ----------------
-    def encode(self, targets: torch.Tensor, canvas: torch.Tensor) -> torch.Tensor:
-        """targets [B, 1, H, W], canvas [B, P] or [B, 1, H, W] -> memory [B, N, D]."""
+    def encode(self, targets: torch.Tensor, canvas: torch.Tensor):
+        """targets [B, 1, H, W], canvas [B, P] or [B, 1, H, W] -> memory [B, N, D]
+        (with line pooling: (memory, chord features [B, num_chords, F]))."""
         c = canvas.view_as(targets)
-        chans = [targets, c, targets - c][: self.cfg.in_channels]
-        x = self.patch(torch.cat(chans, 1)).flatten(2).transpose(1, 2)
+        img = torch.cat([targets, c, targets - c][: self.cfg.in_channels], 1)
+        x = self.patch(img).flatten(2).transpose(1, 2)
         x = x + self.pos_fourier(fourier(self.patch_xy * math.pi, 8)) + self.pos_learned
         for blk in self.enc:
             x = blk(x)
-        return self.to_mem(self.enc_ln(x))
+        mem = self.to_mem(self.enc_ln(x))
+        if self.line_pool is None:
+            return mem
+        return mem, self.line_pool(img)
+
+    def _pool_logits(self, h, cf, tokens):
+        """Line-pooling score [B, T, n] for decoder states h [B, T, D] whose current pin is tokens [B, T]."""
+        B, T = tokens.shape
+        is_pin = tokens < self.n
+        rows = self.table_safe[tokens.clamp(max=self.n - 1)]            # [B, T, n] (diagonal: row 0, masked later)
+        f = cf.gather(1, rows.view(B, -1, 1).expand(-1, -1, cf.shape[-1])).view(B, T, self.n, -1)
+        e = self.lp_mlp(f.to(h.dtype))                                     # [B, T, n, E]
+        w = self.lp_query(h) + self.lp_static                              # [B, T, E]
+        return (e * w[:, :, None]).sum(-1) * is_pin[..., None]
 
     # ---------------- decoder ----------------
     def embed(self, tokens: torch.Tensor, start: int, progress: torch.Tensor) -> torch.Tensor:
@@ -167,22 +263,30 @@ class StripModel(nn.Module):
         e = e + self.step_emb[start : start + T]
         return e + self.progress(fourier(progress[:, None] * math.pi, 8))[:, None]
 
-    def logits(self, h: torch.Tensor) -> torch.Tensor:
+    def logits(self, h: torch.Tensor, cf=None, tokens=None) -> torch.Tensor:
         h = self.dec_ln(h)
         out = self.head(h)
-        ang = self.head_ang(h) @ self.pin_feat.T                  # [B, T, n]
-        return torch.cat([out[..., : self.n] + ang, out[..., self.n :]], -1)
+        pins = out[..., : self.n] + self.head_ang(h) @ self.pin_feat.T       # [B, T, n]
+        if cf is not None:
+            pins = pins + self._pool_logits(h, cf, tokens)
+        return torch.cat([pins, out[..., self.n :]], -1)
+
+    @staticmethod
+    def _split(mem):
+        return mem if isinstance(mem, tuple) else (mem, None)
 
     def memory_kv(self, mem):
+        mem, _ = self._split(mem)
         return [blk.memory_kv(mem) for blk in self.dec]
 
     def chunk_logits(self, mem, inputs: torch.Tensor, progress: torch.Tensor, mem_kv=None) -> torch.Tensor:
         """Teacher-forced chunk: inputs [B, T] (x_0 = current pin / START) -> logits [B, T, n+1]."""
         mem_kv = mem_kv or self.memory_kv(mem)
+        _, cf = self._split(mem)
         x = self.embed(inputs, 0, progress)
         for blk, kv in zip(self.dec, mem_kv):
             x = blk(x, kv)
-        return self.logits(x)
+        return self.logits(x, cf, inputs)
 
     def forward(self, targets, canvas, inputs, progress):
         return self.chunk_logits(self.encode(targets, canvas), inputs, progress)
@@ -196,18 +300,19 @@ class StripModel(nn.Module):
         Returns tokens [B, steps] (pins, EOS, then PAD = -1; all PAD for done threads).
         """
         B = state.cur.shape[0]
+        _, cf = self._split(mem)
         tr = MaskTracker(chords, state, max_chords, min_chords)
         progress = state.n_chords.float() / max_chords
         mem_kv = self.memory_kv(mem)
         caches = [dict() for _ in self.dec]
-        out = torch.full((B, steps), -1, dtype=torch.long, device=mem.device)
+        out = torch.full((B, steps), -1, dtype=torch.long, device=state.cur.device)
         was_done = state.done.clone()
         tok = tr.input_tokens()
         for t in range(steps):
             x = self.embed(tok[:, None], t, progress)
             for blk, kv, c in zip(self.dec, mem_kv, caches):
                 x = blk(x, kv, c)
-            lg = self.logits(x)[:, 0].float()
+            lg = self.logits(x, cf, tok[:, None])[:, 0].float()
             allowed = tr.mask()
             lg = lg.masked_fill(~allowed, float("-inf"))
             if sample:

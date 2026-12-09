@@ -43,7 +43,7 @@ if a.max_chords:
 A, _, table = load_pin_chord_matrix(a.chord_matrix)
 ch = PinChords(A, table)
 H = ck["model_config"]["image_height"]
-model = StripModel(cfg, ch.num_pins, H).to(dev); model.load_state_dict(ck["model"]); model.eval()
+model = StripModel(cfg, ch.num_pins, H).to(dev).bind_chords(ch); model.load_state_dict(ck["model"]); model.eval()
 mask = disc_mask(H, dev)[None, None]
 x = (as_float(load_image_dir(a.image_dir)[: a.num_images].to(dev))[:, None] * mask) * cfg.target_scale
 env = StripEnv(ch, H, cfg.blur_sigmas, cfg.string_cost, cfg.max_chords, cfg.min_chords)

@@ -69,7 +69,7 @@ cfg.to_json(a.output_dir / f"strip_config_{a.stage}.json")
 A, _, table = load_pin_chord_matrix(a.chord_matrix)
 ch = PinChords(A, table)
 H = mc.image_height
-model = StripModel(cfg, ch.num_pins, H).to(dev)
+model = StripModel(cfg, ch.num_pins, H).to(dev).bind_chords(ch)
 opt = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)
 total_steps = cfg.epochs * cfg.steps_per_epoch
 
